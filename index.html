@@ -166,7 +166,7 @@ const T = {
     shiftTitle: 'Зміна', bySchedule: 'За графіком', dayOff: 'вихідний', worked: 'Я відпрацювала ✓', otherTime: 'Інший час',
     start: 'Початок', end: 'Кінець', save: 'Зберегти', cancel: 'Скасувати', saving: 'Зберігаю…',
     h: 'год', min: 'хв', hours: 'Години', shifts: 'Змін',
-    clientsTitle: 'Клієнтки', addClient: '+ Клієнтка', pick: 'Яка послуга?', price: 'Ціна, zł', clients: 'Клієнток', sum: 'Сума послуг',
+    clientsTitle: 'Клієнтки', addClient: '+ Клієнтка', pick: 'Яка послуга?', pickCat: 'Який розділ?', back: '‹ Назад', price: 'Ціна, zł', clients: 'Клієнток', sum: 'Сума послуг',
     cashTitle: 'Каса', closeCash: 'Закрити касу', cashClosed: 'Каса закрита', cashIn: 'Готівка', card: 'Карта', blik: 'BLIK',
     hadExp: 'Були витрати з каси?', expenses: 'Витрати з каси', expNote: 'На що', actual: 'Фактично в касі', expected: 'Має бути', diff: 'Різниця',
     shortage: 'Нестача', surplus: 'Надлишок', ok: 'Все сходиться',
@@ -196,7 +196,7 @@ const T = {
     shiftTitle: 'Zmiana', bySchedule: 'Wg grafiku', dayOff: 'wolne', worked: 'Przepracowałam ✓', otherTime: 'Inne godziny',
     start: 'Początek', end: 'Koniec', save: 'Zapisz', cancel: 'Anuluj', saving: 'Zapisuję…',
     h: 'godz.', min: 'min', hours: 'Godziny', shifts: 'Zmian',
-    clientsTitle: 'Klientki', addClient: '+ Klientka', pick: 'Jaka usługa?', price: 'Cena, zł', clients: 'Klientek', sum: 'Suma usług',
+    clientsTitle: 'Klientki', addClient: '+ Klientka', pick: 'Jaka usługa?', pickCat: 'Jaki dział?', back: '‹ Wstecz', price: 'Cena, zł', clients: 'Klientek', sum: 'Suma usług',
     cashTitle: 'Kasa', closeCash: 'Zamknij kasę', cashClosed: 'Kasa zamknięta', cashIn: 'Gotówka', card: 'Karta', blik: 'BLIK',
     hadExp: 'Były wydatki z kasy?', expenses: 'Wydatki z kasy', expNote: 'Na co', actual: 'Faktycznie w kasie', expected: 'Powinno być', diff: 'Różnica',
     shortage: 'Manko', surplus: 'Nadwyżka', ok: 'Wszystko się zgadza',
@@ -405,10 +405,16 @@ function servicesCard(items) {
   let body = items.length ? `<ul class="list">${items.map((r) => `<li><div class="grow">${esc(r.service)}</div><span class="money">${zl(r.price)}</span>
     ${r.editable ? `<button class="icon" data-act="del" data-kind="services" data-id="${esc(r.id)}" aria-label="${t('del')}">${ICON.del}</button>` : ''}</li>`).join('')}</ul>
     <div class="calc"><span class="caps">${t('clients')}: ${items.length}</span><b>${zl(items.reduce((s, r) => s + num(r.price), 0))}</b></div>` : '';
-  const e = editing('services');
-  if (editing('pick')) {
-    body += `<p class="caps">${t('pick')}</p><div class="svc">${S.prices.map((p, i) =>
-      `<button data-act="pickService" data-i="${i}"><span>${esc(p.service)}</span><b>${zl(p.price)}</b></button>`).join('')}</div>${cancelBtn()}`;
+  const e = editing('services'), pick = editing('pick');
+  // много услуг → сначала раздел (Manicure, Pedicure…), потом услуга; прайс без разделов — сразу список
+  const cats = [...new Set(S.prices.map((p) => p.cat).filter(Boolean))];
+  if (pick && cats.length && !pick.cat) {
+    body += `<p class="caps">${t('pickCat')}</p><div class="svc">${cats.map((c) =>
+      `<button data-act="pickCat" data-cat="${esc(c)}"><span>${esc(c)}</span><b>${S.prices.filter((p) => p.cat === c).length}</b></button>`).join('')}</div>${cancelBtn()}`;
+  } else if (pick) {
+    body += `<p class="caps">${pick.cat ? esc(pick.cat) : t('pick')}</p><div class="svc">${S.prices.map((p, i) => (!pick.cat || p.cat === pick.cat ?
+      `<button data-act="pickService" data-i="${i}"><span>${esc(p.service)}</span><b>${zl(p.price)}</b></button>` : '')).join('')}</div>
+      ${pick.cat ? `<button class="btn ghost" data-act="addClient">${t('back')}</button>` : ''}${cancelBtn()}`;
   } else if (e) {
     body += `<p class="picked">${esc(e.service)}</p>${moneyInput('f_price', t('price'), e.price)}<button class="btn" data-act="service">${t('save')}</button>${cancelBtn()}`;
   } else {
@@ -549,6 +555,7 @@ document.addEventListener('click', async (ev) => {
   if (a === 'cancel') return openForm(null);
   if (a === 'ownTime') { const s = schedFor(S.day) || ['', '']; return openForm({ kind: 'shifts', start: s[0], end: s[1] }); }
   if (a === 'addClient') return openForm({ kind: 'pick' });
+  if (a === 'pickCat') return openForm({ kind: 'pick', cat: ds.cat });
   if (a === 'pickService') { const p = S.prices[ds.i]; return openForm({ kind: 'services', service: p.service, price: p.price }); }
   if (a === 'openCash') return openForm({ kind: 'cash' });
   if (a === 'edit') return openForm({ kind: ds.kind, ...S.data.recent[ds.kind].find((r) => r.id === ds.id) });
@@ -571,6 +578,73 @@ document.addEventListener('input', onField);
 document.addEventListener('change', onField);
 
 // ---------- Демо-режим (выдуманные данные, без сервера) ----------
+// Прайс из листовки — копия PRICE_LIST из Code.gs
+const DEMO_PRICES = {
+  'Manicure': [
+    ['Manicure klasyczny', 95], ['Manicure japoński', 135],
+    ['Laminacja paznokci 30 min', 60], ['Laminacja paznokci 60 min', 130],
+    ['Manicure z malowaniem Green Lak', 130], ['Manicure hybrydowy', 165], ['Manicure hybrydowy French / Ombre', 195],
+    ['Manicure dziecięcy (do 12 lat)', 50], ['Manicure dziecięcy + lakier', 70],
+  ],
+  'Manicure żelowy': [
+    ['Żel na naturalnej płytce', 180], ['Manicure żelowy z naprawą i korektą (od)', 210],
+    ['Uzupełnienie żelowe – długość 1–2', 190], ['Uzupełnienie żelowe – długość 3–4+ (od)', 200],
+    ['Przedłużanie paznokci – długość 1–2', 220], ['Przedłużanie paznokci – długość 3–4+', 235],
+  ],
+  'Dodatki': [
+    ['Naprawa jednego paznokcia', 30], ['Naprawa paznokcia żelem (do stylizacji)', 15],
+    ['Ściągnięcie stylizacji (bez manicure)', 50], ['Ściągnięcie poprzedniej stylizacji przed nową', 15],
+    ['Zdobienia paznokci (od)', 20], ['French / Ombre', 30], ['Masaż stóp do pedicure', 40],
+  ],
+  'Pedicure': [
+    ['Pedicure klasyczny', 155], ['Pedicure japoński', 185], ['Pedicure Green Lak', 185],
+    ['Laminacja paznokci stóp', 70], ['Laminacja + pedicure klasyczny', 190],
+    ['Pedicure hybrydowy – same palce', 165], ['Pedicure hybrydowy – stopy + palce', 195],
+  ],
+  'Brwi i rzęsy': [
+    ['Regulacja brwi (pęseta / wosk)', 40], ['Regulacja brwi męska', 50], ['Farbowanie brwi', 60],
+    ['Architektura brwi + farbka', 100], ['Henna brwi + regulacja', 75], ['Henna komplet (brwi + rzęsy)', 90],
+    ['Laminacja brwi + regulacja + farbka + botox', 170], ['Laminacja brwi + regulacja + botox', 130],
+    ['Laminacja rzęs', 160], ['Farbowanie rzęs', 30],
+    ['Laminacja komplet rzęsy + brwi', 270], ['Laminacja komplet kolor rzęsy + brwi', 310],
+    ['Wąsik', 25], ['Broda', 25],
+  ],
+  'Masaże ciała': [
+    ['Masaż funkcjonalny – plecy i kark 30 min', 130], ['Masaż funkcjonalny – plecy i kark 60 min', 190],
+    ['Masaż autorski Complex Body Work 60 min', 200], ['Masaż autorski Complex Body Work 90 min', 270],
+    ['Manualna praca z brzuchem', 180],
+    ['Masaż głębokotkankowy Deep Tissue 60 min', 180], ['Masaż głębokotkankowy Deep Tissue 90 min', 240],
+    ['Masaż sportowy 60 min', 180], ['Masaż sportowy 90 min', 240],
+    ['Drenaż limfatyczny', 180], ['Masaż relaksacyjny Anti-Stress', 180], ['Masaż antycellulitowy – modelowanie sylwetki', 190],
+    ['Masaż klasyczny', 190], ['Masaż relaksacyjny z aromaterapią', 180], ['Masaż stóp – refleksologia', 80],
+  ],
+  'Masaż twarzy i Head Spa': [
+    ['Masaż Kobido', 220], ['Masaż Kobido z maseczką', 250],
+    ['Head Spa Express Relax 60 min', 290], ['Head Spa Relax 90 min', 390],
+  ],
+  'Rytuały SPA': [['Kobido Ritual', 500], ['Luxury Spa Experience', 650], ['Total Relax 180', 790]],
+  'Twarz – rytuały': [
+    ['Oczyszczanie wodorowe twarzy (od)', 250],
+    ['Rytuał nawilżająco-odbudowujący', 300], ['Rytuał normalizujący – przeciwtrądzikowy', 300],
+    ['Rytuał bankietowy DIVES Hydra Royal – efekt GLOW', 300], ['Rytuał bankietowy DIVES Hydra Royal + mezoterapia mikroigłowa', 550],
+    ['LIFT TCA DIVES QPeel + mezoterapia mikroigłowa', 550],
+  ],
+  'Stymulatory tkankowe': [
+    ['Ejal40', 550], ['Ejal40 – pakiet 3 zabiegów', 1350],
+    ['Neauvia Hydro Deluxe', 600], ['Neauvia Hydro Deluxe – pakiet 3 zabiegów', 1500],
+    ['Polinukleotydy – twarz', 800], ['Polinukleotydy – twarz, pakiet 3 zabiegów', 2250],
+    ['Polinukleotydy – okolice oczu', 650], ['Polinukleotydy – okolice oczu, pakiet 3 zabiegów', 1650],
+    ['Polinukleotydy – twarz + okolice oczu (promocja)', 1250],
+  ],
+  'Mezoterapia': [
+    ['Dermapen – twarz', 600], ['Dermapen – twarz, pakiet 3 zabiegów', 1500],
+    ['Dermapen – twarz, szyja i dekolt', 800], ['Dermapen – twarz, szyja i dekolt, pakiet 3 zabiegów', 2000],
+    ['Mezoterapia mikroigłowa + witamina C 20%', 600], ['BioRePeel + mezoterapia mikroigłowa', 550],
+    ['Egzosomy z polinukleotydami + mezoterapia mikroigłowa', 700],
+    ['Mezobotox DIVES BTX', 550], ['Mezoterapia igłowa – dłonie', 400], ['Mezoterapia igłowa – skóra głowy', 600],
+    ['Tropokolagen – mezoterapia igłowa', 500], ['Kolagen DIVES GIA Collagen – mezoterapia igłowa', 600],
+  ],
+};
 let DB = null;
 function makeDemo() {
   const today = warsawToday();
@@ -582,7 +656,7 @@ function makeDemo() {
     { name: 'Marta', type: 'percent', rate: 60, lang: 'pl', schedule: sch(['09:30-16:30', '09:00-18:00', '09:00-18:00', '09:00-19:00', '09:00-16:00', '15:00-17:00', '10:00-18:00']) },
     { name: 'Olha', type: 'percent', rate: 45, lang: 'uk', schedule: sch(['', '', '', '', '', '09:00-17:00', '10:00-18:00']) },
   ].map((w, i) => ({ ...w, tgId: String(100000001 + i), active: true, deduct: false }));
-  const prices = [['Head Spa 60 min', 250, 15], ['Head Spa 90 min', 350, 20], ['Manicure hybrydowy', 120, 10], ['Pedicure', 160, 12], ['Brwi: regulacja + henna', 80, 5], ['Rzęsy 2D', 180, 15]];
+  const prices = Object.keys(DEMO_PRICES).flatMap((cat) => DEMO_PRICES[cat].map((p) => [p[0], p[1], 0, cat])); // [услуга, цена, материалы, раздел]
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const db = { today, staff, prices, shifts: [], services: [], cash: [], n: 0 };
   const id = () => 'd' + (++db.n);
@@ -657,7 +731,7 @@ async function demoApi(action, d) {
     case 'init': {
       const w = who(name) || {};
       return { me: { name, role: owner ? 'owner' : 'worker', lang: owner ? 'uk' : w.lang, type: w.type, rate: w.rate, deduct: false }, today: DB.today,
-        prices: DB.prices.map((p) => ({ service: p[0], price: p[1] })), schedule: w.schedule || {}, data: view(DB.today.slice(0, 7)) };
+        prices: DB.prices.map((p) => ({ service: p[0], price: p[1], cat: p[3] })), schedule: w.schedule || {}, data: view(DB.today.slice(0, 7)) };
     }
     case 'month': return view(d.month);
     case 'saveShift': {
