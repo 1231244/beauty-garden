@@ -124,6 +124,21 @@
   .center { text-align: center; padding: 32px 8px; }
   .center .logo { width: 120px; height: 120px; margin: 0 auto 12px; }
   .center a { display: block; margin: 10px auto; max-width: 320px; text-decoration: none; text-align: center; line-height: 52px; }
+  /* Простой режим: крупные кнопки, один экран «Сегодня» */
+  body { font-size: 17px; }
+  .seg { display: flex; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 5px; margin-top: 12px; }
+  .seg button { flex: 1; min-height: 50px; border: 0; border-radius: 12px; background: transparent; color: var(--text-2); font-size: 17px; font-weight: 700; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--gold-foil); color: var(--on-gold); }
+  .done { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 18px; }
+  .sched { margin: 0 0 12px; color: var(--text-2); font-size: 17px; } .sched b { color: var(--gold-light); }
+  .svc { display: grid; gap: 8px; margin: 8px 0 4px; }
+  .svc button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 58px; padding: 10px 14px; text-align: left;
+                border: 1px solid var(--gold-line); border-radius: 14px; background: var(--surface-2); font-size: 17px; cursor: pointer; }
+  .svc b { color: var(--gold-light); white-space: nowrap; }
+  .picked { font-size: 19px; font-weight: 600; margin: 4px 0 12px; }
+  details { margin: 4px 0 12px; } summary { cursor: pointer; color: var(--gold); padding: 8px 0; }
+  .daypay { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .daypay b { font: 600 30px var(--font-display); color: var(--gold-light); font-variant-numeric: lining-nums tabular-nums; }
 </style>
 </head>
 <body>
@@ -138,6 +153,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwWUZA10EJNhQsSNl3P9IPc
 
 const tg = window.Telegram && window.Telegram.WebApp;
 const IN_TG = !!(tg && tg.initData);
+const UID = IN_TG && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : null;
 const Q = new URLSearchParams(location.search);
 const DEMO = !IN_TG && ['owner', 'worker'].includes(Q.get('demo')) ? Q.get('demo') : null;
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -146,59 +162,61 @@ const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 // ---------- Словарь ----------
 const T = {
   uk: {
-    shift: 'Зміна', services: 'Послуги', cash: 'Каса', month: 'Мій місяць', overview: 'Огляд', workers: 'Працівниці', cashList: 'Каси',
-    newShift: 'Моя зміна', editShift: 'Редагування зміни', schedule: 'Графік', bySchedule: 'за графіком', ownHours: 'свій час', dayOff: 'вихідний',
-    workedBySchedule: 'Відпрацювала за графіком ✓', ownTime: 'або свій час', start: 'Початок', end: 'Кінець',
-    date: 'Дата', save: 'Зберегти', cancel: 'Скасувати', hours: 'Години', h: 'год', min: 'хв', shifts: 'змін', hoursIn: 'Відпрацьовано за місяць',
-    newService: 'Нова клієнтка', editService: 'Редагування послуги', service: 'Послуга', price: 'Ціна, zł',
-    newCash: 'Закриття каси', editCash: 'Редагування каси', cashIn: 'Готівка', card: 'Карта', blik: 'BLIK',
-    expenses: 'Витрати з каси', expNote: 'На що витрати', actual: 'Фактично в касі', expected: 'Має бути',
-    diff: 'Різниця', shortage: 'Нестача', surplus: 'Надлишок', ok: 'Все сходиться',
-    clients: 'Клієнток', sum: 'Сума послуг', pay: 'Зарплата', earned: 'Заробіток', rate: 'Ставка', perHour: 'zł/год',
-    revenue: 'Виручка', payroll: 'Зарплати разом', total: 'Разом',
+    today: 'Сьогодні', yesterday: 'Вчора', month: 'Мій місяць', overview: 'Огляд', workers: 'Працівниці',
+    shiftTitle: 'Зміна', bySchedule: 'За графіком', dayOff: 'вихідний', worked: 'Я відпрацювала ✓', otherTime: 'Інший час',
+    start: 'Початок', end: 'Кінець', save: 'Зберегти', cancel: 'Скасувати', saving: 'Зберігаю…',
+    h: 'год', min: 'хв', hours: 'Години', shifts: 'Змін',
+    clientsTitle: 'Клієнтки', addClient: '+ Клієнтка', pick: 'Яка послуга?', price: 'Ціна, zł', clients: 'Клієнток', sum: 'Сума послуг',
+    cashTitle: 'Каса', closeCash: 'Закрити касу', cashClosed: 'Каса закрита', cashIn: 'Готівка', card: 'Карта', blik: 'BLIK',
+    hadExp: 'Були витрати з каси?', expenses: 'Витрати з каси', expNote: 'На що', actual: 'Фактично в касі', expected: 'Має бути', diff: 'Різниця',
+    shortage: 'Нестача', surplus: 'Надлишок', ok: 'Все сходиться',
+    dayPay: 'Заробіток за день', earned: 'Заробіток за місяць', perHour: 'zł/год', ofServices: 'від послуг',
+    revenue: 'Виручка', payroll: 'Зарплати', total: 'Разом', cashList: 'Каси',
     edit: 'Змінити', del: 'Видалити', confirmDelete: 'Видалити цей запис?', saved: 'Збережено ✓', deleted: 'Видалено',
     empty: 'Поки немає записів', demo: 'Демо-режим: вигадані дані, нічого не зберігається',
     openInTg: 'Відкрийте застосунок через бота в Telegram.', demoOwner: 'Демо: власниця', demoWorker: 'Демо: працівниця',
     prevMonth: 'Попередній місяць', nextMonth: 'Наступний місяць',
-    addWorker: '+ Додати працівницю', newWorker: 'Нова працівниця', editWorker: 'Працівниця', name: 'Ім’я', tgId: 'Telegram ID',
+    addWorker: '+ Додати працівницю', newWorker: 'Нова працівниця', name: 'Ім’я', tgId: 'Telegram ID',
     tgIdHint: 'працівниця дізнається його в @userinfobot', language: 'Мова', payType: 'Оплата', hourly: 'Погодинно', percent: 'Відсоток від послуг',
-    rateHint: 'zł за годину або % від ціни', schedHint: 'Наприклад 09:00-19:30. Порожньо — вихідний.',
+    rate: 'Ставка', rateHint: 'zł за годину або % від ціни', schedule: 'Графік', schedHint: 'Наприклад 09:00-19:30. Порожньо — вихідний.',
     fire: 'Звільнити', confirmFire: 'Звільнити {name}? Вона більше не зможе увійти. Усі записи залишаться в таблиці.',
     fired: 'Звільнені', restore: 'Повернути', inactive: 'звільнена',
     wd: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
     err_auth: 'Не вдалося перевірити вхід. Закрийте і відкрийте застосунок знову.', err_auth_expired: 'Сесія застаріла. Закрийте і відкрийте застосунок знову.',
     err_not_registered: 'Вас немає у списку. Передайте власниці свій Telegram ID: {id}', err_forbidden: 'Немає доступу',
-    err_edit_closed: 'Змінити можна лише в день запису. Зверніться до власниці.', err_shift_exists: 'Зміна на цю дату вже є. Виправте її у списку нижче.',
-    err_cash_exists: 'Каса на цю дату вже закрита', err_bad_input: 'Перевірте заповнені поля', err_not_found: 'Запис не знайдено, оновіть сторінку',
+    err_edit_closed: 'Змінити можна лише в день запису. Зверніться до власниці.', err_shift_exists: 'Зміна на цей день вже є',
+    err_cash_exists: 'Каса на цей день вже закрита', err_bad_input: 'Перевірте заповнені поля', err_not_found: 'Запис не знайдено, відкрийте застосунок знову',
+    err_too_old: 'Вносити можна лише за сьогодні або вчора. Зверніться до власниці.',
     err_name_taken: 'Працівниця з таким ім’ям вже є', err_tg_taken: 'Цей Telegram ID вже вказано в іншої працівниці',
     err_network: 'Немає зв’язку з сервером. Перевірте інтернет.', err_server_config: 'Сервер не налаштований (BOT_TOKEN)',
     err_no_sheet: 'У таблиці немає потрібного листа. Запустіть setup.', err_server: 'Помилка сервера. Спробуйте ще раз.',
   },
   pl: {
-    shift: 'Zmiana', services: 'Usługi', cash: 'Kasa', month: 'Mój miesiąc', overview: 'Przegląd', workers: 'Pracownice', cashList: 'Kasy',
-    newShift: 'Moja zmiana', editShift: 'Edycja zmiany', schedule: 'Grafik', bySchedule: 'wg grafiku', ownHours: 'własne godziny', dayOff: 'wolne',
-    workedBySchedule: 'Przepracowałam wg grafiku ✓', ownTime: 'lub własne godziny', start: 'Początek', end: 'Koniec',
-    date: 'Data', save: 'Zapisz', cancel: 'Anuluj', hours: 'Godziny', h: 'godz.', min: 'min', shifts: 'zmian', hoursIn: 'Przepracowane w miesiącu',
-    newService: 'Nowa klientka', editService: 'Edycja usługi', service: 'Usługa', price: 'Cena, zł',
-    newCash: 'Zamknięcie kasy', editCash: 'Edycja kasy', cashIn: 'Gotówka', card: 'Karta', blik: 'BLIK',
-    expenses: 'Wydatki z kasy', expNote: 'Na co wydatki', actual: 'Faktycznie w kasie', expected: 'Powinno być',
-    diff: 'Różnica', shortage: 'Manko', surplus: 'Nadwyżka', ok: 'Wszystko się zgadza',
-    clients: 'Klientek', sum: 'Suma usług', pay: 'Wynagrodzenie', earned: 'Zarobek', rate: 'Stawka', perHour: 'zł/godz.',
-    revenue: 'Przychód', payroll: 'Wynagrodzenia razem', total: 'Razem',
+    today: 'Dziś', yesterday: 'Wczoraj', month: 'Mój miesiąc', overview: 'Przegląd', workers: 'Pracownice',
+    shiftTitle: 'Zmiana', bySchedule: 'Wg grafiku', dayOff: 'wolne', worked: 'Przepracowałam ✓', otherTime: 'Inne godziny',
+    start: 'Początek', end: 'Koniec', save: 'Zapisz', cancel: 'Anuluj', saving: 'Zapisuję…',
+    h: 'godz.', min: 'min', hours: 'Godziny', shifts: 'Zmian',
+    clientsTitle: 'Klientki', addClient: '+ Klientka', pick: 'Jaka usługa?', price: 'Cena, zł', clients: 'Klientek', sum: 'Suma usług',
+    cashTitle: 'Kasa', closeCash: 'Zamknij kasę', cashClosed: 'Kasa zamknięta', cashIn: 'Gotówka', card: 'Karta', blik: 'BLIK',
+    hadExp: 'Były wydatki z kasy?', expenses: 'Wydatki z kasy', expNote: 'Na co', actual: 'Faktycznie w kasie', expected: 'Powinno być', diff: 'Różnica',
+    shortage: 'Manko', surplus: 'Nadwyżka', ok: 'Wszystko się zgadza',
+    dayPay: 'Zarobek za dzień', earned: 'Zarobek za miesiąc', perHour: 'zł/godz.', ofServices: 'od usług',
+    revenue: 'Przychód', payroll: 'Wynagrodzenia', total: 'Razem', cashList: 'Kasy',
     edit: 'Zmień', del: 'Usuń', confirmDelete: 'Usunąć ten wpis?', saved: 'Zapisano ✓', deleted: 'Usunięto',
     empty: 'Brak wpisów', demo: 'Tryb demo: dane przykładowe, nic się nie zapisuje',
     openInTg: 'Otwórz aplikację przez bota w Telegramie.', demoOwner: 'Demo: właścicielka', demoWorker: 'Demo: pracownica',
     prevMonth: 'Poprzedni miesiąc', nextMonth: 'Następny miesiąc',
-    addWorker: '+ Dodaj pracownicę', newWorker: 'Nowa pracownica', editWorker: 'Pracownica', name: 'Imię', tgId: 'Telegram ID',
+    addWorker: '+ Dodaj pracownicę', newWorker: 'Nowa pracownica', name: 'Imię', tgId: 'Telegram ID',
     tgIdHint: 'pracownica sprawdzi go w @userinfobot', language: 'Język', payType: 'Wynagrodzenie', hourly: 'Godzinowe', percent: 'Procent od usług',
-    rateHint: 'zł za godzinę lub % od ceny', schedHint: 'Np. 09:00-19:30. Puste — wolne.',
+    rate: 'Stawka', rateHint: 'zł za godzinę lub % od ceny', schedule: 'Grafik', schedHint: 'Np. 09:00-19:30. Puste — wolne.',
     fire: 'Zwolnij', confirmFire: 'Zwolnić {name}? Nie będzie mogła się zalogować. Wszystkie wpisy zostaną w arkuszu.',
     fired: 'Zwolnione', restore: 'Przywróć', inactive: 'zwolniona',
     wd: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'],
     err_auth: 'Nie udało się sprawdzić logowania. Zamknij i otwórz aplikację ponownie.', err_auth_expired: 'Sesja wygasła. Zamknij i otwórz aplikację ponownie.',
     err_not_registered: 'Nie ma Cię na liście. Przekaż właścicielce swój Telegram ID: {id}', err_forbidden: 'Brak dostępu',
-    err_edit_closed: 'Zmiany możliwe tylko w dniu wpisu. Zwróć się do właścicielki.', err_shift_exists: 'Zmiana na ten dzień już jest. Popraw ją na liście poniżej.',
-    err_cash_exists: 'Kasa na ten dzień jest już zamknięta', err_bad_input: 'Sprawdź wypełnione pola', err_not_found: 'Nie znaleziono wpisu, odśwież stronę',
+    err_edit_closed: 'Zmiany możliwe tylko w dniu wpisu. Zwróć się do właścicielki.', err_shift_exists: 'Zmiana na ten dzień już jest',
+    err_cash_exists: 'Kasa na ten dzień jest już zamknięta', err_bad_input: 'Sprawdź wypełnione pola', err_not_found: 'Nie znaleziono wpisu, otwórz aplikację ponownie',
+    err_too_old: 'Można wpisać tylko dziś lub wczoraj. Zwróć się do właścicielki.',
     err_name_taken: 'Pracownica o tym imieniu już jest', err_tg_taken: 'Ten Telegram ID jest już przypisany innej pracownicy',
     err_network: 'Brak połączenia z serwerem. Sprawdź internet.', err_server_config: 'Serwer nie jest skonfigurowany (BOT_TOKEN)',
     err_no_sheet: 'W arkuszu brakuje zakładki. Uruchom setup.', err_server: 'Błąd serwera. Spróbuj ponownie.',
@@ -208,19 +226,16 @@ const T = {
 // Иконки в стиле сайта: тонкая линия, цвет берётся от текста
 const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
-  shift: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
-  services: svg('<path d="M12 3c2 3 5 4.5 5 8a5 5 0 0 1-10 0c0-3.5 3-5 5-8z"/><path d="M12 21v-5"/>'),
-  cash: svg('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.3"/>'),
+  today: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   month: svg('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),
   overview: svg('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),
   workers: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>'),
-  cashList: svg('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.3"/>'),
-  edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>'),
   del: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
 };
 
 // ---------- Состояние и помощники ----------
-const S = { lang: localStorage.getItem('bg_lang'), me: null, today: '', prices: [], schedule: {}, month: '', data: null, tab: '', edit: null, busy: false };
+// edit — открытая форма: shifts | pick (выбор услуги) | services | cash | worker
+const S = { lang: localStorage.getItem('bg_lang'), me: null, today: '', day: '', prices: [], schedule: {}, month: '', data: null, tab: '', edit: null, busy: false };
 const t = (k, p) => { let s = T[S.lang || 'uk'][k] ?? T.uk[k] ?? k; for (const x in p || {}) s = s.replace('{' + x + '}', p[x]); return s; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const loc = () => (S.lang === 'pl' ? 'pl-PL' : 'uk-UA');
@@ -236,18 +251,27 @@ const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); re
 const r2 = (n) => Math.round(n * 100) / 100;
 const $ = (id) => document.getElementById(id);
 const warsawToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date());
+const addDays = (date, n) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const hoursBetween = (a, b) => r2(((+b.slice(0, 2) * 60 + +b.slice(3, 5)) - (+a.slice(0, 2) * 60 + +a.slice(3, 5))) / 60);
 const signed = (n) => (n > 0 ? '+' : '') + zl(n);
-const dash = (s) => String(s).replace('-', ' – ');
 const timeRange = (cell) => { const m = String(cell || '').match(/(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})/); return m ? [m[1].padStart(2, '0') + ':' + m[2], m[3].padStart(2, '0') + ':' + m[4]] : null; };
 const schedFor = (date) => timeRange(S.schedule[DAYS[new Date(date + 'T12:00:00Z').getUTCDay()]]);
+const rateText = (w) => (w.type === 'hourly' ? fmt(w.rate) + ' ' + t('perHour') : w.rate + '% ' + t('ofServices'));
+// Та же формула, что payFor в Code.gs: ставка из записи, у старых записей — текущая
+function payOf(w, shifts, services) {
+  const rate = (x) => (num(x.rate) > 0 ? num(x.rate) : w.rate);
+  if (w.type === 'hourly') return r2(shifts.reduce((s, x) => s + num(x.hours) * rate(x), 0));
+  return r2(services.reduce((s, x) => s + (num(x.price) - (w.deduct ? num(x.materials) : 0)) * rate(x) / 100, 0));
+}
 
 function dayBadge(date) {
   const dow = new Date(date + 'T12:00:00Z').toLocaleDateString(loc(), { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
   return `<div class="day ${date === S.today ? 'today' : ''}"><span class="dow">${esc(dow)}</span><span class="dnum">${+date.slice(8, 10)}</span></div>`;
 }
 
+// Каждый вызов — один запрос; запись сразу возвращает свежие данные месяца.
 async function api(action, data = {}) {
+  data = { month: S.month, ...data };
   if (DEMO) return demoApi(action, JSON.parse(JSON.stringify(data)));
   let r;
   try {
@@ -266,67 +290,76 @@ function toast(msg) {
 }
 const errText = (code) => (T.uk['err_' + code] ? t('err_' + code) : t('err_server'));
 const confirmBox = (msg) => new Promise((ok) => (IN_TG && tg.showConfirm ? tg.showConfirm(msg, ok) : ok(confirm(msg))));
+const buzz = () => { try { if (IN_TG && tg.isVersionAtLeast('6.1')) tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} };
 
-async function run(fn) {
+async function run(fn, btn) {
   if (S.busy) return;
   S.busy = true; document.body.classList.add('busy');
-  try { await fn(); } catch (e) { toast(errText(e.message)); } finally { S.busy = false; document.body.classList.remove('busy'); }
+  const label = btn && btn.textContent;
+  if (btn) btn.textContent = t('saving');
+  try { await fn(); } catch (e) { if (btn) btn.textContent = label; toast(errText(e.message)); } finally { S.busy = false; document.body.classList.remove('busy'); }
+}
+
+// Последний ответ сервера хранится в телефоне: приложение открывается сразу, свежие данные догружаются следом.
+const CACHE_KEY = 'bg_cache_v2';
+function saveCache() {
+  if (!IN_TG || !S.me || S.month !== S.today.slice(0, 7)) return;
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ uid: UID, me: S.me, today: S.today, prices: S.prices, schedule: S.schedule, data: S.data })); } catch (e) { /* память переполнена — работаем без кеша */ }
+}
+function readCache() {
+  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)); return c && c.uid === UID && c.today === warsawToday() ? c : null; } catch (e) { return null; }
 }
 
 // ---------- Запуск ----------
+function apply(init) {
+  const first = !S.me;
+  if (first || S.month === init.today.slice(0, 7)) S.data = init.data;
+  Object.assign(S, { me: init.me, today: init.today, prices: init.prices, schedule: init.schedule });
+  S.lang = IN_TG ? init.me.lang : (S.lang || init.me.lang); // в Telegram язык задаёт владелица
+  if (first) { S.month = init.today.slice(0, 7); S.day = init.today; S.tab = tabs()[0]; }
+  if (S.day !== S.today && S.day !== addDays(S.today, -1)) S.day = S.today;
+  saveCache();
+}
+
 async function start() {
   if (tg) {
     tg.ready(); tg.expand();
     if (IN_TG && tg.isVersionAtLeast('6.1')) { tg.setHeaderColor('#042b0c'); tg.setBackgroundColor('#021f08'); }
     if (IN_TG && tg.isVersionAtLeast('7.10')) tg.setBottomBarColor('#042b0c');
   }
-  renderLang();
   if (!IN_TG && !DEMO) return renderOutside();
+  const cached = IN_TG ? readCache() : null;
+  if (cached) { apply(cached); render(); }
   try {
-    const init = await api('init');
-    Object.assign(S, init);
-    S.lang = S.lang || init.me.lang;
-    S.month = init.today.slice(0, 7);
-    S.tab = tabs()[0];
-    await load();
+    apply(await api('init'));
+    if (!S.edit && !S.busy) render(); // не сбрасываем форму, которую уже начали заполнять
   } catch (e) {
-    const id = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : '?';
-    $('app').innerHTML = `<div class="card center">${esc(e.message === 'not_registered' ? t('err_not_registered', { id }) : errText(e.message))}</div>`;
+    if (cached) return toast(errText(e.message));
+    $('app').innerHTML = `<div class="card center">${esc(e.message === 'not_registered' ? t('err_not_registered', { id: UID || '?' }) : errText(e.message))}</div>`;
   }
 }
 
-async function load() {
-  S.data = await api(S.me.role === 'owner' ? 'ownerMonth' : 'myMonth', { month: S.month });
-  render();
-}
-
-function tabs() {
-  if (S.me.role === 'owner') return ['overview', 'workers', 'cashList'];
-  return ['shift', ...(S.me.type === 'percent' ? ['services'] : []), 'cash', 'month'];
-}
+function tabs() { return S.me.role === 'owner' ? ['overview', 'workers'] : ['today', 'month']; }
 
 // ---------- Отрисовка ----------
 function renderLang() {
-  $('lang').innerHTML = ['pl', 'uk'].map((l) => `<button data-lang="${l}" aria-pressed="${(S.lang || 'uk') === l}">${l === 'pl' ? 'PL' : 'UA'}</button>`).join('');
+  // переключатель языка только до входа; в приложении язык берётся из листа «Работницы»
+  $('lang').innerHTML = S.me ? '' : ['pl', 'uk'].map((l) => `<button data-lang="${l}" aria-pressed="${(S.lang || 'uk') === l}">${l === 'pl' ? 'PL' : 'UA'}</button>`).join('');
   document.documentElement.lang = S.lang || 'uk';
 }
 
 function render() {
   renderLang();
-  if (!S.me) return renderOutside();
   const nav = $('tabs');
   nav.hidden = false;
   nav.innerHTML = tabs().map((k) => `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${ICON[k]}${t(k)}</button>`).join('');
-  const monthName = new Date(S.month + '-15T12:00:00Z').toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
-  const bar = `<div class="monthbar"><button data-month="-1" aria-label="${t('prevMonth')}">‹</button><b>${esc(monthName)}</b><button data-month="1" aria-label="${t('nextMonth')}">›</button></div>`;
-  const isForm = ['shift', 'services', 'cash'].includes(S.tab); // у форм сначала ввод, потом месяц и список
-  $('app').innerHTML = (DEMO ? `<p class="demo">${t('demo')}</p>` : '') +
-    (isForm ? VIEWS[S.tab]() + bar : bar + VIEWS[S.tab]()) + (LISTS[S.tab] ? LISTS[S.tab]() : '');
-  if (S.tab === 'shift') updateShift();
-  if (S.tab === 'cash') updateCash();
+  $('app').innerHTML = (DEMO ? `<p class="demo">${t('demo')}</p>` : '') + VIEWS[S.tab]();
+  if (editing('shifts')) updateShift();
+  if (editing('cash')) updateCash();
 }
 
 function renderOutside() {
+  renderLang();
   $('tabs').hidden = true;
   $('app').innerHTML = `<div class="center"><i class="logo" aria-hidden="true"></i><p>${t('openInTg')}</p>
     <a class="btn ghost" href="?demo=owner">${t('demoOwner')}</a>
@@ -335,122 +368,146 @@ function renderOutside() {
 }
 
 const editing = (kind) => (S.edit && S.edit.kind === kind ? S.edit : null);
-const cancelBtn = (e) => (e ? `<button class="btn ghost" data-act="cancel">${t('cancel')}</button>` : '');
+const cancelBtn = () => `<button class="btn ghost" data-act="cancel">${t('cancel')}</button>`;
 const field = (label, input) => `<label><span class="caps">${label}</span>${input}</label>`;
-const dateInput = (v) => field(t('date'), `<input type="date" id="f_date" value="${esc(v)}" max="${S.today}" required>`);
 const moneyInput = (id, label, v) => field(label, `<input id="${id}" type="text" inputmode="decimal" placeholder="0" value="${v ? esc(String(v).replace('.', S.lang === 'pl' ? ',' : '.')) : ''}">`);
 const stat = (label, v, cls = '') => `<div class="stat ${cls}"><div class="caps">${label}</div><div class="v">${v}</div></div>`;
-const acts = (kind, r) => (r.editable ? `<span class="acts"><button class="icon" data-act="edit" data-kind="${kind}" data-id="${esc(r.id)}" aria-label="${t('edit')}">${ICON.edit}</button><button class="icon" data-act="del" data-kind="${kind}" data-id="${esc(r.id)}" aria-label="${t('del')}">${ICON.del}</button></span>` : '');
+const card = (title, body, cls = '') => `<section class="card ${cls}">${title ? `<h2 class="title">${title}</h2>` : ''}${body}</section>`;
 const list = (items, line) => (items.length ? `<ul class="list">${items.map((r) => `<li>${line(r)}</li>`).join('')}</ul>` : `<p class="empty">${t('empty')}</p>`);
-const rateText = (w) => (w.type === 'hourly' ? fmt(w.rate) + ' ' + t('perHour') : w.rate + '%');
+const smallBtns = (kind, id) => `<div class="wbtns"><button class="btn ghost small" data-act="edit" data-kind="${kind}" data-id="${esc(id)}">${t('edit')}</button>
+  <button class="btn ghost small" data-act="del" data-kind="${kind}" data-id="${esc(id)}">${t('del')}</button></div>`;
+const monthBar = () => {
+  const name = new Date(S.month + '-15T12:00:00Z').toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
+  return `<div class="monthbar"><button data-month="-1" aria-label="${t('prevMonth')}">‹</button><b>${esc(name)}</b><button data-month="1" aria-label="${t('nextMonth')}">›</button></div>`;
+};
 
-const VIEWS = {
-  shift() {
-    const e = editing('shifts');
-    return `<section class="card"><h2 class="title">${t(e ? 'editShift' : 'newShift')}</h2>${dateInput(e ? e.date : S.today)}
-      <div class="todaysched"><span class="caps">${t('schedule')}</span><b id="sched"></b></div>
-      <button class="btn big" data-act="shiftSched" id="bySched">${t('workedBySchedule')}</button>
-      <div class="or"><span class="caps">${t('ownTime')}</span></div>
-      <div class="row">${field(t('start'), `<input type="time" id="f_start" value="${e ? esc(e.start) : ''}">`)}
-      ${field(t('end'), `<input type="time" id="f_end" value="${e ? esc(e.end) : ''}">`)}</div>
-      <p class="live" id="calcH"></p>
-      <button class="btn ghost" data-act="shift">${t('save')}</button>${cancelBtn(e)}</section>`;
-  },
-  services() {
-    const e = editing('services');
-    const sel = e ? e.service : (S.prices[0] || {}).service;
-    const price = e ? e.price : (S.prices[0] || {}).price;
-    return `<section class="card"><h2 class="title">${t(e ? 'editService' : 'newService')}</h2>${dateInput(e ? e.date : S.today)}
-      ${field(t('service'), `<select id="f_service">${S.prices.map((p) => `<option ${p.service === sel ? 'selected' : ''}>${esc(p.service)}</option>`).join('')}</select>`)}
-      ${moneyInput('f_price', t('price'), price)}
-      <button class="btn" data-act="service">${t('save')}</button>${cancelBtn(e)}</section>`;
-  },
-  cash() {
-    const e = editing('cash') || {};
-    return `<section class="card"><h2 class="title">${t(e.id ? 'editCash' : 'newCash')}</h2>${dateInput(e.date || S.today)}
-      <div class="row">${moneyInput('f_cash', t('cashIn'), e.cash)}${moneyInput('f_card', t('card'), e.card)}</div>
-      <div class="row">${moneyInput('f_blik', t('blik'), e.blik)}${moneyInput('f_exp', t('expenses'), e.expenses)}</div>
-      ${field(t('expNote'), `<input id="f_note" maxlength="200" value="${esc(e.note || '')}">`)}
-      ${moneyInput('f_actual', t('actual'), e.actual)}
+// --- Экран работницы «Сегодня»: смена, клиентки, касса, заработок за день ---
+function shiftCard(rec) {
+  const e = editing('shifts');
+  let body;
+  if (e) {
+    body = `<div class="row">${field(t('start'), `<input type="time" id="f_start" value="${esc(e.start || '')}">`)}
+      ${field(t('end'), `<input type="time" id="f_end" value="${esc(e.end || '')}">`)}</div>
+      <p class="live" id="calcH"></p><button class="btn" data-act="shift">${t('save')}</button>${cancelBtn()}`;
+  } else if (rec) {
+    body = `<div class="done"><span class="time">✓ ${esc(rec.start)} – ${esc(rec.end)}</span><span class="pill">${hh(rec.hours)}</span></div>
+      ${rec.editable ? smallBtns('shifts', rec.id) : ''}`;
+  } else {
+    const s = schedFor(S.day);
+    body = `<p class="sched">${t('bySchedule')}: <b>${s ? s.join(' – ') : t('dayOff')}</b></p>
+      ${s ? `<button class="btn big" data-act="shiftSched">${t('worked')}</button>` : ''}
+      <button class="btn ghost" data-act="ownTime">${t('otherTime')}</button>`;
+  }
+  return card(t('shiftTitle'), body);
+}
+
+function servicesCard(items) {
+  let body = items.length ? `<ul class="list">${items.map((r) => `<li><div class="grow">${esc(r.service)}</div><span class="money">${zl(r.price)}</span>
+    ${r.editable ? `<button class="icon" data-act="del" data-kind="services" data-id="${esc(r.id)}" aria-label="${t('del')}">${ICON.del}</button>` : ''}</li>`).join('')}</ul>
+    <div class="calc"><span class="caps">${t('clients')}: ${items.length}</span><b>${zl(items.reduce((s, r) => s + num(r.price), 0))}</b></div>` : '';
+  const e = editing('services');
+  if (editing('pick')) {
+    body += `<p class="caps">${t('pick')}</p><div class="svc">${S.prices.map((p, i) =>
+      `<button data-act="pickService" data-i="${i}"><span>${esc(p.service)}</span><b>${zl(p.price)}</b></button>`).join('')}</div>${cancelBtn()}`;
+  } else if (e) {
+    body += `<p class="picked">${esc(e.service)}</p>${moneyInput('f_price', t('price'), e.price)}<button class="btn" data-act="service">${t('save')}</button>${cancelBtn()}`;
+  } else {
+    body += `<button class="btn big" data-act="addClient">${t('addClient')}</button>`;
+  }
+  return card(t('clientsTitle'), body);
+}
+
+function cashCard() {
+  const e = editing('cash');
+  const closed = S.data.closed.find((c) => c.date === S.day);
+  const mine = S.data.recent.cash.find((c) => c.date === S.day);
+  let body;
+  if (e) {
+    body = `<div class="row">${moneyInput('f_cash', t('cashIn'), e.cash)}${moneyInput('f_card', t('card'), e.card)}</div>
+      <div class="row">${moneyInput('f_blik', t('blik'), e.blik)}${moneyInput('f_actual', t('actual'), e.actual)}</div>
+      <details ${num(e.expenses) ? 'open' : ''}><summary>${t('hadExp')}</summary>
+        ${moneyInput('f_exp', t('expenses'), e.expenses)}${field(t('expNote'), `<input id="f_note" maxlength="200" value="${esc(e.note || '')}">`)}</details>
       <div class="calc"><span class="caps">${t('expected')}</span><b id="c_exp"></b></div>
       <div class="calc"><span class="caps">${t('diff')}</span><b id="c_diff"></b></div>
-      <button class="btn" data-act="cash">${t('save')}</button>${cancelBtn(e.id)}</section>`;
+      <button class="btn" data-act="cash">${t('save')}</button>${cancelBtn()}`;
+  } else if (closed) {
+    body = `<div class="done good">✓ ${t('cashClosed')} · ${esc(closed.name)}</div>${mine && mine.editable ? smallBtns('cash', mine.id) : ''}`;
+  } else {
+    body = `<button class="btn ghost" data-act="openCash">${t('closeCash')}</button>`;
+  }
+  return card(t('cashTitle'), body);
+}
+
+const VIEWS = {
+  today() {
+    const R = S.data.recent, day = S.day, onDay = (r) => r.date === day;
+    const shift = R.shifts.find(onDay), services = R.services.filter(onDay);
+    const pay = payOf(S.me, shift ? [shift] : [], services);
+    const seg = `<div class="seg">${[S.today, addDays(S.today, -1)].map((d) =>
+      `<button data-day="${d}" aria-pressed="${d === day}">${t(d === S.today ? 'today' : 'yesterday')}</button>`).join('')}</div>`;
+    return seg + shiftCard(shift) + (S.me.type === 'percent' ? servicesCard(services) : '') + cashCard() +
+      (pay > 0 ? card('', `<div class="daypay"><span class="caps">${t('dayPay')}</span><b>${esc(zl(pay))}</b></div>`) : '');
   },
   month() {
-    const x = S.data.totals, me = S.me;
-    return `<section class="card hero"><div class="caps">${t('earned')}</div><div class="big">${esc(fmt(x.pay))}<small>zł</small></div>
-      <div class="sub">${esc(me.name)} · ${t('rate')} ${rateText(me)}</div></section>
-      <section class="card"><div class="stats">${stat(t('hours'), hh(x.hours))}${stat(t('shifts'), S.data.shifts.length)}
-      ${me.type === 'percent' ? stat(t('clients'), x.count) + stat(t('sum'), zl(x.sum)) : ''}</div></section>`;
+    const x = S.data.totals, me = S.me, percent = me.type === 'percent';
+    return monthBar() +
+      card('', `<div class="caps">${t('earned')}</div><div class="big">${esc(fmt(x.pay))}<small>zł</small></div><div class="sub">${t('rate')}: ${rateText(me)}</div>`, 'hero') +
+      card('', `<div class="stats">${stat(t('hours'), hh(x.hours))}${stat(t('shifts'), S.data.shifts.length)}
+        ${percent ? stat(t('clients'), x.count) + stat(t('sum'), zl(x.sum)) : ''}</div>`) +
+      card(t('shiftTitle'), list(S.data.shifts.slice().reverse(), (r) => `${dayBadge(r.date)}<div class="grow time">${esc(r.start)} – ${esc(r.end)}</div><span class="pill">${hh(r.hours)}</span>`)) +
+      (percent ? card(t('clientsTitle'), list(S.data.services.slice().reverse(), (r) => `${dayBadge(r.date)}<div class="grow">${esc(r.service)}</div><span class="money">${zl(r.price)}</span>`)) : '');
   },
+  // --- Владелица: всё за месяц на одном экране ---
   overview() {
-    const x = S.data.totals;
-    const payroll = S.data.workers.reduce((s, w) => s + w.pay, 0);
-    return `<section class="card hero"><div class="caps">${t('revenue')}</div><div class="big">${esc(fmt(x.revenue))}<small>zł</small></div></section>
-      <section class="card"><div class="stats">
-      ${stat(t('cashIn'), zl(x.cash))}${stat(t('card'), zl(x.card))}
-      ${stat(t('blik'), zl(x.blik))}${stat(t('expenses'), zl(x.expenses))}
-      ${stat(t('shortage'), `<span class="${x.shortage < 0 ? 'bad' : ''}">${zl(x.shortage)}</span>`)}${stat(t('surplus'), zl(x.surplus))}
-      ${stat(t('payroll'), zl(payroll), 'wide')}</div></section>`;
+    const x = S.data.totals, W = S.data.workers;
+    const payroll = W.reduce((s, w) => s + w.pay, 0);
+    // формулу показываем, только если она сходится: после смены ставки старые записи считаются по своей ставке
+    const how = (w) => (w.type === 'hourly'
+      ? hh(w.hours) + (r2(w.hours * w.rate) === w.pay ? ` × ${fmt(w.rate)} zł` : '')
+      : `${t('clients')}: ${w.count} · ${zl(w.sum)}` + (r2(w.sum * w.rate / 100) === w.pay ? ` × ${w.rate}%` : ''));
+    return monthBar() +
+      card('', `<div class="caps">${t('revenue')}</div><div class="big">${esc(fmt(x.revenue))}<small>zł</small></div>`, 'hero') +
+      card('', `<div class="stats">${stat(t('cashIn'), zl(x.cash))}${stat(t('card'), zl(x.card))}${stat(t('blik'), zl(x.blik))}${stat(t('expenses'), zl(x.expenses))}
+        ${stat(t('shortage'), `<span class="${x.shortage < 0 ? 'bad' : ''}">${zl(x.shortage)}</span>`)}${stat(t('surplus'), zl(x.surplus))}</div>`) +
+      card(t('payroll'), list(W, (w) => `<div class="grow">${esc(w.name)}<div class="sub">${how(w)}</div></div><span class="money">${zl(w.pay)}</span>`) +
+        `<div class="calc"><span class="caps">${t('total')}</span><b>${zl(payroll)}</b></div>`) +
+      card(t('cashList'), list(S.data.cash.slice().reverse(), cashLine));
   },
   workers() {
     const e = editing('worker');
-    if (!e) return `<button class="btn ghost" data-act="addWorker">${t('addWorker')}</button>`;
-    const sched = WEEK.map((k, i) => { const r = timeRange(e.schedule && e.schedule[k]); return `<div class="sched-row"><b>${t('wd')[i]}</b>
-      <input id="w_${k}" inputmode="numeric" placeholder="${t('dayOff')}" value="${r ? r.join('-') : ''}" aria-label="${t('schedule')} ${t('wd')[i]}"></div>`; }).join('');
-    return `<section class="card"><h2 class="title">${e.isNew ? t('newWorker') : esc(e.name)}</h2>
-      ${e.isNew ? field(t('name'), `<input id="w_name" maxlength="40" autocomplete="off">`) : ''}
-      ${field(t('tgId'), `<input id="w_tg" inputmode="numeric" value="${esc(e.tgId || '')}" placeholder="123456789">`)}
-      <p class="sub" style="margin:-8px 0 14px">${t('tgIdHint')}</p>
-      <div class="row">${field(t('language'), `<select id="w_lang"><option value="uk" ${e.lang !== 'pl' ? 'selected' : ''}>UA</option><option value="pl" ${e.lang === 'pl' ? 'selected' : ''}>PL</option></select>`)}
-      ${field(t('payType'), `<select id="w_type"><option value="percent" ${e.type !== 'hourly' ? 'selected' : ''}>${t('percent')}</option><option value="hourly" ${e.type === 'hourly' ? 'selected' : ''}>${t('hourly')}</option></select>`)}</div>
-      ${field(t('rate'), `<input id="w_rate" inputmode="decimal" value="${e.rate ? esc(e.rate) : ''}" placeholder="${t('rateHint')}">`)}
-      <div class="caps" style="margin-bottom:6px">${t('schedule')}</div><p class="sub" style="margin:0 0 10px">${t('schedHint')}</p>${sched}
-      <button class="btn" data-act="worker">${t('save')}</button>${cancelBtn(true)}</section>`;
+    if (e) return workerForm(e);
+    const staff = S.data.staff || [], fired = staff.filter((s) => !s.active);
+    return `<button class="btn ghost" data-act="addWorker">${t('addWorker')}</button>` +
+      staff.filter((s) => s.active).map((w) => card('', `<div class="whead"><h2 class="title">${esc(w.name)}</h2><span class="badge">${rateText(w)}</span></div>
+        <div class="wbtns"><button class="btn ghost small" data-act="editWorker" data-name="${esc(w.name)}">${t('edit')}</button>
+        <button class="btn ghost small bad" data-act="fireWorker" data-name="${esc(w.name)}">${t('fire')}</button></div>`)).join('') +
+      (fired.length ? card(t('fired'), list(fired, (s) => `<div class="grow">${esc(s.name)}</div>
+        <button class="btn ghost small" data-act="restoreWorker" data-name="${esc(s.name)}">${t('restore')}</button>`)) : '');
   },
-  cashList: () => '',
 };
 
-const LISTS = {
-  shift: () => `<section class="card hero"><div class="caps">${t('hoursIn')}</div><div class="big">${hh(S.data.totals.hours, true)}</div>
-      <div class="sub">${S.data.shifts.length} ${t('shifts')}</div></section>
-    <section class="card">${list(S.data.shifts.slice().reverse(), (r) => `${dayBadge(r.date)}
-      <div class="grow"><div class="time">${esc(r.start)} – ${esc(r.end)}</div><div class="sub">${r.bySchedule === 'да' ? t('bySchedule') : t('ownHours')}</div></div>
-      <span class="pill">${hh(r.hours)}</span>${acts('shifts', r)}`)}</section>`,
-  services: () => `<section class="card">${list(S.data.services.slice().reverse(), (r) => `${dayBadge(r.date)}
-      <div class="grow">${esc(r.service)}</div><span class="money">${zl(r.price)}</span>${acts('services', r)}`)}
-    <div class="calc"><span class="caps">${t('clients')}: ${S.data.totals.count}</span><b>${zl(S.data.totals.sum)}</b></div>
-    <div class="calc"><span class="caps">${t('earned')}</span><b style="color:var(--gold-light)">${zl(S.data.totals.pay)}</b></div></section>`,
-  cash: () => `<section class="card">${list(S.data.cash.slice().reverse(), (r) => cashLine(r) + acts('cash', r))}</section>`,
-  workers: () => {
-    const staff = S.data.staff || [];
-    const card = (w) => {
-      const s = staff.find((x) => x.name === w.name) || {};
-      return `<section class="card"><div class="whead"><h2 class="title">${esc(w.name)}</h2>${s.active === false ? `<span class="badge">${t('inactive')}</span>` : `<span class="badge">${rateText(w)}</span>`}</div>
-      <div class="stats">${stat(t('hours'), hh(w.hours))}${w.type === 'percent' ? stat(t('clients'), w.count) + stat(t('sum'), zl(w.sum)) : ''}${stat(t('pay'), zl(w.pay))}</div>
-      ${s.active ? `<div class="wbtns"><button class="btn ghost small" data-act="editWorker" data-name="${esc(w.name)}">${t('edit')}</button>
-      <button class="btn ghost small bad" data-act="fireWorker" data-name="${esc(w.name)}">${t('fire')}</button></div>` : ''}</section>`;
-    };
-    const fired = staff.filter((s) => !s.active);
-    return S.data.workers.map(card).join('') + (fired.length ? `<section class="card"><h2 class="title">${t('fired')}</h2>${list(fired, (s) =>
-      `<div class="grow">${esc(s.name)}</div><button class="btn ghost small" data-act="restoreWorker" data-name="${esc(s.name)}">${t('restore')}</button>`)}</section>` : '');
-  },
-  cashList: () => `<section class="card">${list(S.data.cash.slice().reverse(), cashLine)}</section>`,
-};
+function workerForm(e) {
+  const sched = WEEK.map((k, i) => { const r = timeRange(e.schedule && e.schedule[k]); return `<div class="sched-row"><b>${t('wd')[i]}</b>
+    <input id="w_${k}" inputmode="numeric" placeholder="${t('dayOff')}" value="${r ? r.join('-') : ''}" aria-label="${t('schedule')} ${t('wd')[i]}"></div>`; }).join('');
+  return card(e.isNew ? t('newWorker') : esc(e.name), `${e.isNew ? field(t('name'), `<input id="w_name" maxlength="40" autocomplete="off">`) : ''}
+    ${field(t('tgId'), `<input id="w_tg" inputmode="numeric" value="${esc(e.tgId || '')}" placeholder="123456789">`)}
+    <p class="sub" style="margin:-8px 0 14px">${t('tgIdHint')}</p>
+    <div class="row">${field(t('language'), `<select id="w_lang"><option value="uk" ${e.lang !== 'pl' ? 'selected' : ''}>UA</option><option value="pl" ${e.lang === 'pl' ? 'selected' : ''}>PL</option></select>`)}
+    ${field(t('payType'), `<select id="w_type"><option value="percent" ${e.type !== 'hourly' ? 'selected' : ''}>${t('percent')}</option><option value="hourly" ${e.type === 'hourly' ? 'selected' : ''}>${t('hourly')}</option></select>`)}</div>
+    ${field(t('rate'), `<input id="w_rate" inputmode="decimal" value="${e.rate ? esc(e.rate) : ''}" placeholder="${t('rateHint')}">`)}
+    <div class="caps" style="margin-bottom:6px">${t('schedule')}</div><p class="sub" style="margin:0 0 10px">${t('schedHint')}</p>${sched}
+    <button class="btn" data-act="worker">${t('save')}</button>${cancelBtn()}`);
+}
 
 function cashLine(c) {
   const d = num(c.diff);
   return `${dayBadge(c.date)}<div class="grow"><div class="sub">${esc(c.name)}</div>
     <div>${t('cashIn')} ${zl(c.cash)} · ${t('card')} ${zl(c.card)} · BLIK ${zl(c.blik)}</div>
     ${num(c.expenses) ? `<div class="sub">${t('expenses')}: ${zl(c.expenses)}${c.note ? ' — ' + esc(c.note) : ''}</div>` : ''}
-    <div class="sub">${t('expected')} ${zl(c.expected)} · ${t('actual')} ${zl(c.actual)}</div>
     <b class="${d < 0 ? 'bad' : 'good'}">${d < 0 ? t('shortage') + ' ' + zl(d) : d > 0 ? t('surplus') + ' ' + signed(d) : t('ok')}</b></div>`;
 }
 
 function updateShift() {
-  const s = schedFor($('f_date').value || S.today);
-  $('sched').textContent = s ? s.join(' – ') : t('dayOff');
-  $('bySched').disabled = !s;
   const a = $('f_start').value, b = $('f_end').value;
   $('calcH').textContent = a && b && hoursBetween(a, b) > 0 ? hh(hoursBetween(a, b)) : '';
 }
@@ -464,48 +521,51 @@ function updateCash() {
 }
 
 // ---------- Действия ----------
-const editId = (kind) => (editing(kind) || {}).id || '';
 const SAVE = {
-  shiftSched: ['saveShift', () => { const date = $('f_date').value, s = schedFor(date) || ['', '']; return { id: editId('shifts'), date, start: s[0], end: s[1], bySchedule: true }; }],
-  shift: ['saveShift', () => ({ id: editId('shifts'), date: $('f_date').value, start: $('f_start').value, end: $('f_end').value, bySchedule: false })],
-  service: ['saveService', () => ({ id: editId('services'), date: $('f_date').value, service: $('f_service').value, price: $('f_price').value })],
-  cash: ['saveCash', () => ({ id: editId('cash'), date: $('f_date').value, cash: $('f_cash').value, card: $('f_card').value, blik: $('f_blik').value,
+  shiftSched: ['saveShift', () => { const s = schedFor(S.day) || ['', '']; return { date: S.day, start: s[0], end: s[1], bySchedule: true }; }],
+  shift: ['saveShift', () => ({ id: S.edit.id || '', date: S.day, start: $('f_start').value, end: $('f_end').value, bySchedule: false })],
+  service: ['saveService', () => ({ date: S.day, service: S.edit.service, price: $('f_price').value })],
+  cash: ['saveCash', () => ({ id: S.edit.id || '', date: S.day, cash: $('f_cash').value, card: $('f_card').value, blik: $('f_blik').value,
     expenses: $('f_exp').value, note: $('f_note').value, actual: $('f_actual').value })],
   worker: ['saveWorker', () => ({ isNew: !!S.edit.isNew, name: S.edit.isNew ? $('w_name').value : S.edit.name, tgId: $('w_tg').value, lang: $('w_lang').value,
     type: $('w_type').value, rate: $('w_rate').value, schedule: Object.fromEntries(WEEK.map((k) => [k, $('w_' + k).value])) })],
 };
+// запись → сервер сразу отдаёт свежий месяц → рисуем
+const write = (action, data, msg, btn) => run(async () => { S.data = await api(action, data); S.edit = null; buzz(); toast(msg); saveCache(); render(); }, btn);
+const openForm = (edit) => { S.edit = edit; render(); };
 
 document.addEventListener('click', async (ev) => {
-  const b = ev.target.closest('button[data-lang],button[data-tab],button[data-month],button[data-act]');
-  if (!b || b.disabled) return;
+  const b = ev.target.closest('button[data-lang],button[data-tab],button[data-month],button[data-day],button[data-act]');
+  if (!b || b.disabled || S.busy) return;
   const ds = b.dataset;
-  if (ds.lang) { S.lang = ds.lang; localStorage.setItem('bg_lang', S.lang); return S.me ? render() : (renderLang(), renderOutside()); }
-  if (ds.tab) { S.tab = ds.tab; S.edit = null; return render(); }
+  if (ds.lang) { S.lang = ds.lang; localStorage.setItem('bg_lang', S.lang); return renderOutside(); }
+  if (ds.tab) { S.tab = ds.tab; S.edit = null; render(); return scrollTo(0, 0); }
+  if (ds.day) { S.day = ds.day; S.edit = null; return render(); }
   if (ds.month) {
-    const [y, m] = S.month.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + Number(ds.month), 1));
-    S.month = d.toISOString().slice(0, 7);
-    return run(load);
+    const [y, m] = S.month.split('-').map(Number), next = new Date(Date.UTC(y, m - 1 + Number(ds.month), 1)).toISOString().slice(0, 7);
+    return run(async () => { S.data = await api('month', { month: next }); S.month = next; render(); });
   }
   const a = ds.act;
-  if (a === 'cancel') { S.edit = null; return render(); }
-  if (a === 'edit') { S.edit = { kind: ds.kind, ...S.data[ds.kind].find((r) => r.id === ds.id) }; render(); return scrollTo(0, 0); }
-  if (a === 'addWorker') { S.edit = { kind: 'worker', isNew: true, schedule: {} }; render(); return scrollTo(0, 0); }
-  if (a === 'editWorker') { S.edit = { kind: 'worker', ...S.data.staff.find((w) => w.name === ds.name) }; render(); return scrollTo(0, 0); }
-  if (a === 'fireWorker' || a === 'restoreWorker') {
-    if (a === 'fireWorker' && !(await confirmBox(t('confirmFire', { name: ds.name })))) return;
-    return run(async () => { await api('setWorkerActive', { name: ds.name, active: a === 'restoreWorker' }); toast(t('saved')); await load(); });
-  }
+  if (a === 'cancel') return openForm(null);
+  if (a === 'ownTime') { const s = schedFor(S.day) || ['', '']; return openForm({ kind: 'shifts', start: s[0], end: s[1] }); }
+  if (a === 'addClient') return openForm({ kind: 'pick' });
+  if (a === 'pickService') { const p = S.prices[ds.i]; return openForm({ kind: 'services', service: p.service, price: p.price }); }
+  if (a === 'openCash') return openForm({ kind: 'cash' });
+  if (a === 'edit') return openForm({ kind: ds.kind, ...S.data.recent[ds.kind].find((r) => r.id === ds.id) });
+  if (a === 'addWorker') { openForm({ kind: 'worker', isNew: true, schedule: {} }); return scrollTo(0, 0); }
+  if (a === 'editWorker') { openForm({ kind: 'worker', ...S.data.staff.find((w) => w.name === ds.name) }); return scrollTo(0, 0); }
+  if (a === 'fireWorker' && !(await confirmBox(t('confirmFire', { name: ds.name })))) return;
+  if (a === 'fireWorker' || a === 'restoreWorker') return write('setWorkerActive', { name: ds.name, active: a === 'restoreWorker' }, t('saved'));
   if (a === 'del') {
     if (!(await confirmBox(t('confirmDelete')))) return;
-    return run(async () => { await api('deleteRecord', { kind: ds.kind, id: ds.id }); S.edit = null; toast(t('deleted')); await load(); });
+    return write('deleteRecord', { kind: ds.kind, id: ds.id }, t('deleted'));
   }
-  if (SAVE[a]) return run(async () => { await api(SAVE[a][0], SAVE[a][1]()); S.edit = null; toast(t('saved')); await load(); });
+  if (SAVE[a]) return write(SAVE[a][0], SAVE[a][1](), t('saved'), b);
 });
 
-function onField(ev) {
-  if (ev.target.id === 'f_service') { const p = S.prices.find((x) => x.service === ev.target.value); if (p) $('f_price').value = p.price; }
-  if (S.tab === 'shift' && $('f_date')) updateShift();
-  if (S.tab === 'cash' && $('f_cash')) updateCash();
+function onField() {
+  if (editing('shifts') && $('f_start')) updateShift();
+  if (editing('cash') && $('f_cash')) updateCash();
 }
 document.addEventListener('input', onField);
 document.addEventListener('change', onField);
@@ -521,7 +581,7 @@ function makeDemo() {
     { name: 'Anastasiia', type: 'percent', rate: 40, lang: 'uk', schedule: sch(['09:00-19:30', '09:00-19:30', '14:00-19:30', '', '09:00-19:30', '08:00-17:00', '']) },
     { name: 'Marta', type: 'percent', rate: 60, lang: 'pl', schedule: sch(['09:30-16:30', '09:00-18:00', '09:00-18:00', '09:00-19:00', '09:00-16:00', '15:00-17:00', '10:00-18:00']) },
     { name: 'Olha', type: 'percent', rate: 45, lang: 'uk', schedule: sch(['', '', '', '', '', '09:00-17:00', '10:00-18:00']) },
-  ].map((w, i) => ({ ...w, tgId: String(100000001 + i), active: true }));
+  ].map((w, i) => ({ ...w, tgId: String(100000001 + i), active: true, deduct: false }));
   const prices = [['Head Spa 60 min', 250, 15], ['Head Spa 90 min', 350, 20], ['Manicure hybrydowy', 120, 10], ['Pedicure', 160, 12], ['Brwi: regulacja + henna', 80, 5], ['Rzęsy 2D', 180, 15]];
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const db = { today, staff, prices, shifts: [], services: [], cash: [], n: 0 };
@@ -535,12 +595,12 @@ function makeDemo() {
       const own = rnd() < 0.2; // иногда работала не по графику
       const a = s[0], b = own ? String(+s[1].slice(0, 2) - 1).padStart(2, '0') + ':30' : s[1];
       if (!(hoursBetween(a, b) > 0)) continue;
-      db.shifts.push({ id: id(), date, name: w.name, start: a, end: b, hours: hoursBetween(a, b), bySchedule: own ? 'нет' : 'да', created });
+      db.shifts.push({ id: id(), date, name: w.name, start: a, end: b, hours: hoursBetween(a, b), bySchedule: own ? 'нет' : 'да', rate: w.rate, created });
       closer = closer || w.name;
       const hourly = w.type !== 'percent'; // почасовые клиенток не вносят, но выручку в кассу приносят
       for (let i = 0, k = (hourly ? 3 : 1) + Math.floor(rnd() * 4); i < k; i++) {
         const p = prices[Math.floor(rnd() * prices.length)];
-        if (!hourly) db.services.push({ id: id(), date, name: w.name, service: p[0], price: p[1], materials: p[2], created });
+        if (!hourly) db.services.push({ id: id(), date, name: w.name, service: p[0], price: p[1], materials: p[2], rate: w.rate, created });
         const r = rnd(); if (r < 0.35) cashSum += p[1]; else if (r < 0.85) cardSum += p[1]; else blikSum += p[1];
       }
     }
@@ -558,13 +618,12 @@ async function demoApi(action, d) {
   const owner = DEMO === 'owner';
   const name = owner ? 'Owner' : (DB.staff.some((w) => w.name === Q.get('name')) ? Q.get('name') : 'Anastasiia');
   const who = (n) => DB.staff.find((w) => w.name === n);
-  const pay = (r, h, sv) => r2(r.type === 'hourly' ? h * r.rate : sv.reduce((s, x) => s + x.price, 0) * r.rate / 100);
+  const yest = addDays(DB.today, -1);
   const sum = (l, k) => r2(l.reduce((s, x) => s + num(x[k]), 0));
   const can = (r) => owner || (r.name === name && r.created.slice(0, 10) === DB.today);
   const pub = (l) => l.slice().sort((a, b) => (a.date + a.created < b.date + b.created ? -1 : 1)).map((r) => ({ ...r, editable: can(r) }));
   const fail = (c) => { throw new Error(c); };
-  const inM = (r) => r.date.slice(0, 7) === d.month;
-  const okDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) && v <= DB.today ? v : fail('bad_input'));
+  const okDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) && v <= DB.today ? (owner || v >= yest ? v : fail('too_old')) : fail('bad_input'));
   const money = (v) => { const n = Number(String(v || 0).replace(',', '.')); return isFinite(n) && n >= 0 ? r2(n) : fail('bad_input'); };
   const upsert = (list, vals) => {
     const stamp = DB.today + ' ' + new Date().toTimeString().slice(0, 5);
@@ -573,66 +632,77 @@ async function demoApi(action, d) {
     if (!can(r)) fail('edit_closed');
     Object.assign(r, vals, { updated: stamp });
   };
+  const view = (m) => {
+    const inM = (r) => r.date.slice(0, 7) === m;
+    if (!owner) {
+      const mine = (r) => r.name === name, sh = DB.shifts.filter((r) => mine(r) && inM(r)), sv = DB.services.filter((r) => mine(r) && inM(r));
+      const recent = (l) => pub(l.filter((r) => mine(r) && r.date >= yest));
+      return { shifts: pub(sh), services: pub(sv), cash: pub(DB.cash.filter((r) => mine(r) && inM(r))),
+        recent: { shifts: recent(DB.shifts), services: recent(DB.services), cash: recent(DB.cash) },
+        closed: DB.cash.filter((r) => r.date >= yest).map((r) => ({ date: r.date, name: r.name })),
+        totals: { hours: sum(sh, 'hours'), count: sv.length, sum: sum(sv, 'price'), pay: payOf(who(name), sh, sv) } };
+    }
+    const cash = DB.cash.filter(inM);
+    const tot = { cash: sum(cash, 'cash'), card: sum(cash, 'card'), blik: sum(cash, 'blik'), expenses: sum(cash, 'expenses'),
+      shortage: r2(cash.reduce((s, c) => s + Math.min(0, c.diff), 0)), surplus: r2(cash.reduce((s, c) => s + Math.max(0, c.diff), 0)) };
+    tot.revenue = r2(tot.cash + tot.card + tot.blik);
+    const workers = DB.staff.filter((w) => w.active || DB.shifts.concat(DB.services).some((r) => r.name === w.name && inM(r))).map((w) => {
+      const sv = DB.services.filter((r) => r.name === w.name && inM(r)), sh = DB.shifts.filter((r) => r.name === w.name && inM(r));
+      return { name: w.name, type: w.type, rate: w.rate, hours: sum(sh, 'hours'), count: sv.length, sum: sum(sv, 'price'), pay: payOf(w, sh, sv) };
+    });
+    return { totals: tot, workers, cash: pub(cash), staff: DB.staff.map((w) => ({ ...w })) };
+  };
+  const rate = () => (who(name) || {}).rate || 0;
   switch (action) {
     case 'init': {
       const w = who(name) || {};
-      return { me: { name, role: owner ? 'owner' : 'worker', lang: owner ? 'uk' : w.lang, type: w.type, rate: w.rate }, today: DB.today,
-        prices: DB.prices.map((p) => ({ service: p[0], price: p[1] })), schedule: w.schedule || {} };
+      return { me: { name, role: owner ? 'owner' : 'worker', lang: owner ? 'uk' : w.lang, type: w.type, rate: w.rate, deduct: false }, today: DB.today,
+        prices: DB.prices.map((p) => ({ service: p[0], price: p[1] })), schedule: w.schedule || {}, data: view(DB.today.slice(0, 7)) };
     }
-    case 'myMonth': {
-      const mine = (r) => r.name === name && inM(r);
-      const sh = DB.shifts.filter(mine), sv = DB.services.filter(mine), h = sum(sh, 'hours');
-      return { shifts: pub(sh), services: pub(sv), cash: pub(DB.cash.filter(mine)), totals: { hours: h, count: sv.length, sum: sum(sv, 'price'), pay: pay(who(name), h, sv) } };
-    }
-    case 'ownerMonth': {
-      const cash = DB.cash.filter(inM);
-      const tot = { cash: sum(cash, 'cash'), card: sum(cash, 'card'), blik: sum(cash, 'blik'), expenses: sum(cash, 'expenses'),
-        shortage: r2(cash.reduce((s, c) => s + Math.min(0, c.diff), 0)), surplus: r2(cash.reduce((s, c) => s + Math.max(0, c.diff), 0)) };
-      tot.revenue = r2(tot.cash + tot.card + tot.blik);
-      const workers = DB.staff.filter((w) => w.active || DB.shifts.concat(DB.services).some((r) => r.name === w.name && inM(r))).map((w) => {
-        const sv = DB.services.filter((r) => r.name === w.name && inM(r)), h = sum(DB.shifts.filter((r) => r.name === w.name && inM(r)), 'hours');
-        return { name: w.name, type: w.type, rate: w.rate, hours: h, count: sv.length, sum: sum(sv, 'price'), pay: pay(w, h, sv) };
-      });
-      return { totals: tot, workers, cash: pub(cash), staff: DB.staff.map((w) => ({ ...w })) };
-    }
+    case 'month': return view(d.month);
     case 'saveShift': {
       const date = okDate(d.date);
       if (!/^\d{2}:\d{2}$/.test(d.start) || !/^\d{2}:\d{2}$/.test(d.end) || !(hoursBetween(d.start, d.end) > 0)) fail('bad_input');
       if (DB.shifts.some((r) => r.name === name && r.date === date && r.id !== d.id)) fail('shift_exists');
-      return upsert(DB.shifts, { date, start: d.start, end: d.end, hours: hoursBetween(d.start, d.end), bySchedule: d.bySchedule ? 'да' : 'нет' });
+      upsert(DB.shifts, { date, start: d.start, end: d.end, hours: hoursBetween(d.start, d.end), bySchedule: d.bySchedule ? 'да' : 'нет', rate: rate() });
+      break;
     }
     case 'saveService': {
       const p = DB.prices.find((x) => x[0] === d.service) || fail('bad_input');
-      return upsert(DB.services, { date: okDate(d.date), service: p[0], price: money(d.price), materials: p[2] });
+      upsert(DB.services, { date: okDate(d.date), service: p[0], price: money(d.price), materials: p[2], rate: rate() });
+      break;
     }
     case 'saveCash': {
       const date = okDate(d.date);
       if (DB.cash.some((r) => r.date === date && r.id !== d.id)) fail('cash_exists');
       const c = { date, cash: money(d.cash), card: money(d.card), blik: money(d.blik), expenses: money(d.expenses), note: String(d.note || '').slice(0, 200), actual: money(d.actual) };
       c.expected = r2(c.cash - c.expenses); c.diff = r2(c.actual - c.expected);
-      return upsert(DB.cash, c);
+      upsert(DB.cash, c);
+      break;
     }
     case 'deleteRecord': {
       const list = DB[d.kind] || fail('bad_input'), i = list.findIndex((x) => x.id === d.id);
       if (i < 0) fail('not_found');
       if (!can(list[i])) fail('edit_closed');
-      list.splice(i, 1); return true;
+      list.splice(i, 1);
+      break;
     }
     case 'saveWorker': {
-      const nm = String(d.name || '').trim(), rate = money(d.rate), type = d.type === 'hourly' ? 'hourly' : 'percent';
-      if (!nm || !(rate > 0) || (type === 'percent' && rate > 100) || (d.tgId && !/^\d{5,15}$/.test(d.tgId.trim()))) fail('bad_input');
+      const nm = String(d.name || '').trim(), rt = money(d.rate), type = d.type === 'hourly' ? 'hourly' : 'percent';
+      if (!nm || !(rt > 0) || (type === 'percent' && rt > 100) || (d.tgId && !/^\d{5,15}$/.test(d.tgId.trim()))) fail('bad_input');
       const schedule = {};
       for (const k of WEEK) { const v = String(d.schedule[k] || '').replace(/\s/g, '').replace(/[–—]/, '-'); if (v && !/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(v)) fail('bad_input'); schedule[k] = v || 'выходной'; }
       const ex = who(nm);
       if (d.isNew && ex) fail('name_taken');
       if (d.tgId && DB.staff.some((w) => w.tgId === d.tgId.trim() && w.name !== nm)) fail('tg_taken');
-      const vals = { tgId: d.tgId.trim(), lang: d.lang, type, rate, schedule };
-      if (ex) Object.assign(ex, vals); else DB.staff.push({ name: nm, active: true, ...vals });
-      return true;
+      const vals = { tgId: d.tgId.trim(), lang: d.lang, type, rate: rt, schedule };
+      if (ex) Object.assign(ex, vals); else DB.staff.push({ name: nm, active: true, deduct: false, ...vals });
+      break;
     }
-    case 'setWorkerActive': { (who(d.name) || fail('not_found')).active = !!d.active; return true; }
+    case 'setWorkerActive': (who(d.name) || fail('not_found')).active = !!d.active; break;
+    default: fail('bad_input');
   }
-  fail('bad_input');
+  return view(d.month);
 }
 
 start();
