@@ -186,7 +186,7 @@ const T = {
     err_not_registered: 'Вас немає у списку. Передайте власниці свій Telegram ID: {id}', err_forbidden: 'Немає доступу',
     err_edit_closed: 'Змінити можна лише в день запису. Зверніться до власниці.', err_shift_exists: 'Зміна на цей день вже є',
     err_cash_exists: 'Каса на цей день вже закрита', err_bad_input: 'Перевірте заповнені поля', err_not_found: 'Запис не знайдено, відкрийте застосунок знову',
-    err_too_old: 'Вносити можна лише за сьогодні або вчора. Зверніться до власниці.',
+    err_too_old: 'Вносити можна лише за сьогодні або вчора. Зверніться до власниці.', err_stale: 'Дані щойно змінились. Натисніть ще раз.',
     err_name_taken: 'Працівниця з таким ім’ям вже є', err_tg_taken: 'Цей Telegram ID вже вказано в іншої працівниці',
     err_network: 'Немає зв’язку з сервером. Перевірте інтернет.', err_server_config: 'Сервер не налаштований (BOT_TOKEN)',
     err_no_sheet: 'У таблиці немає потрібного листа. Запустіть setup.', err_server: 'Помилка сервера. Спробуйте ще раз.',
@@ -216,7 +216,7 @@ const T = {
     err_not_registered: 'Nie ma Cię na liście. Przekaż właścicielce swój Telegram ID: {id}', err_forbidden: 'Brak dostępu',
     err_edit_closed: 'Zmiany możliwe tylko w dniu wpisu. Zwróć się do właścicielki.', err_shift_exists: 'Zmiana na ten dzień już jest',
     err_cash_exists: 'Kasa na ten dzień jest już zamknięta', err_bad_input: 'Sprawdź wypełnione pola', err_not_found: 'Nie znaleziono wpisu, otwórz aplikację ponownie',
-    err_too_old: 'Można wpisać tylko dziś lub wczoraj. Zwróć się do właścicielki.',
+    err_too_old: 'Można wpisać tylko dziś lub wczoraj. Zwróć się do właścicielki.', err_stale: 'Dane właśnie się zmieniły. Naciśnij jeszcze raz.',
     err_name_taken: 'Pracownica o tym imieniu już jest', err_tg_taken: 'Ten Telegram ID jest już przypisany innej pracownicy',
     err_network: 'Brak połączenia z serwerem. Sprawdź internet.', err_server_config: 'Serwer nie jest skonfigurowany (BOT_TOKEN)',
     err_no_sheet: 'W arkuszu brakuje zakładki. Uruchom setup.', err_server: 'Błąd serwera. Spróbuj ponownie.',
@@ -338,6 +338,16 @@ async function start() {
     $('app').innerHTML = `<div class="card center">${esc(e.message === 'not_registered' ? t('err_not_registered', { id: UID || '?' }) : errText(e.message))}</div>`;
   }
 }
+
+// Вернулись в приложение (свернули Telegram и открыли снова) — тихо подтягиваем свежие данные.
+async function refresh() {
+  if (!S.me || S.edit || S.busy || document.hidden || refresh.on) return;
+  refresh.on = true; // Telegram может прислать два события подряд — один запрос
+  try { const d = await api('month', { month: S.month }); if (!S.edit && !S.busy) { S.data = d; saveCache(); render(); } } catch (e) { /* нет сети — остаются старые */ }
+  refresh.on = false;
+}
+if (IN_TG && tg.isVersionAtLeast('8.0')) tg.onEvent('activated', refresh);
+document.addEventListener('visibilitychange', refresh);
 
 function tabs() { return S.me.role === 'owner' ? ['overview', 'workers'] : ['today', 'month']; }
 
