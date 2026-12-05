@@ -181,6 +181,8 @@ const T = {
     rate: 'Ставка', rateHint: 'zł за годину або % від ціни', schedule: 'Графік', schedHint: 'Наприклад 09:00-19:30. Порожньо — вихідний.',
     fire: 'Звільнити', confirmFire: 'Звільнити {name}? Вона більше не зможе увійти. Усі записи залишаться в таблиці.',
     fired: 'Звільнені', restore: 'Повернути', inactive: 'звільнена',
+    stock: 'Склад', addItem: '+ Додати товар', newItem: 'Новий товар', item: 'Товар', qty: 'Кількість, шт', pcs: 'шт', unitPrice: 'Ціна за шт, zł', stockValue: 'Вартість складу',
+    err_item_taken: 'Такий товар вже є на складі',
     wd: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
     err_auth: 'Не вдалося перевірити вхід. Закрийте і відкрийте застосунок знову.', err_auth_expired: 'Сесія застаріла. Закрийте і відкрийте застосунок знову.',
     err_not_registered: 'Вас немає у списку. Передайте власниці свій Telegram ID: {id}', err_forbidden: 'Немає доступу',
@@ -211,6 +213,8 @@ const T = {
     rate: 'Stawka', rateHint: 'zł za godzinę lub % od ceny', schedule: 'Grafik', schedHint: 'Np. 09:00-19:30. Puste — wolne.',
     fire: 'Zwolnij', confirmFire: 'Zwolnić {name}? Nie będzie mogła się zalogować. Wszystkie wpisy zostaną w arkuszu.',
     fired: 'Zwolnione', restore: 'Przywróć', inactive: 'zwolniona',
+    stock: 'Magazyn', addItem: '+ Dodaj produkt', newItem: 'Nowy produkt', item: 'Produkt', qty: 'Ilość, szt.', pcs: 'szt.', unitPrice: 'Cena za szt., zł', stockValue: 'Wartość magazynu',
+    err_item_taken: 'Taki produkt już jest w magazynie',
     wd: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'],
     err_auth: 'Nie udało się sprawdzić logowania. Zamknij i otwórz aplikację ponownie.', err_auth_expired: 'Sesja wygasła. Zamknij i otwórz aplikację ponownie.',
     err_not_registered: 'Nie ma Cię na liście. Przekaż właścicielce swój Telegram ID: {id}', err_forbidden: 'Brak dostępu',
@@ -231,6 +235,7 @@ const ICON = {
   overview: svg('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),
   workers: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>'),
   del: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+  stock: svg('<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'),
 };
 
 // ---------- Состояние и помощники ----------
@@ -349,7 +354,7 @@ async function refresh() {
 if (IN_TG && tg.isVersionAtLeast('8.0')) tg.onEvent('activated', refresh);
 document.addEventListener('visibilitychange', refresh);
 
-function tabs() { return S.me.role === 'owner' ? ['overview', 'workers'] : ['today', 'month']; }
+function tabs() { return S.me.role === 'owner' ? ['overview', 'workers', 'stock'] : ['today', 'month']; }
 
 // ---------- Отрисовка ----------
 function renderLang() {
@@ -500,6 +505,19 @@ const VIEWS = {
       (fired.length ? card(t('fired'), list(fired, (s) => `<div class="grow">${esc(s.name)}</div>
         <button class="btn ghost small" data-act="restoreWorker" data-name="${esc(s.name)}">${t('restore')}</button>`)) : '');
   },
+  stock() {
+    const e = editing('item');
+    if (e) return card(e.isNew ? t('newItem') : esc(e.item), `${e.isNew ? field(t('item'), `<input id="s_item" maxlength="80" autocomplete="off">`) : ''}
+      <div class="row">${field(t('qty'), `<input id="s_qty" inputmode="numeric" placeholder="0" value="${e.isNew ? '' : esc(e.qty)}">`)}
+      ${moneyInput('s_price', t('unitPrice'), e.price)}</div>
+      <button class="btn" data-act="item">${t('save')}</button>${cancelBtn()}`);
+    const items = S.data.stock || []; // в старом кеше телефона склада ещё нет
+    return `<button class="btn ghost" data-act="addItem">${t('addItem')}</button>` +
+      card(t('stock'), list(items, (s) => `<div class="grow">${esc(s.item)}<div class="sub">${s.qty} ${t('pcs')} × ${zl(s.price)}</div></div>
+        <span class="money">${zl(s.qty * s.price)}</span>
+        <button class="btn ghost small" data-act="editItem" data-item="${esc(s.item)}">${t('edit')}</button>`) +
+        `<div class="calc"><span class="caps">${t('stockValue')}</span><b>${zl(items.reduce((x, s) => x + s.qty * s.price, 0))}</b></div>`);
+  },
 };
 
 function workerForm(e) {
@@ -545,6 +563,7 @@ const SAVE = {
     expenses: $('f_exp').value, note: $('f_note').value, actual: $('f_actual').value })],
   worker: ['saveWorker', () => ({ isNew: !!S.edit.isNew, name: S.edit.isNew ? $('w_name').value : S.edit.name, tgId: $('w_tg').value, lang: $('w_lang').value,
     type: $('w_type').value, rate: $('w_rate').value, schedule: Object.fromEntries(WEEK.map((k) => [k, $('w_' + k).value])) })],
+  item: ['saveStock', () => ({ isNew: !!S.edit.isNew, item: S.edit.isNew ? $('s_item').value : S.edit.item, qty: $('s_qty').value, price: $('s_price').value })],
 };
 // запись → сервер сразу отдаёт свежий месяц → рисуем
 const write = (action, data, msg, btn) => run(async () => { S.data = await api(action, data); S.edit = null; buzz(); toast(msg); saveCache(); render(); }, btn);
@@ -571,6 +590,8 @@ document.addEventListener('click', async (ev) => {
   if (a === 'edit') return openForm({ kind: ds.kind, ...S.data.recent[ds.kind].find((r) => r.id === ds.id) });
   if (a === 'addWorker') { openForm({ kind: 'worker', isNew: true, schedule: {} }); return scrollTo(0, 0); }
   if (a === 'editWorker') { openForm({ kind: 'worker', ...S.data.staff.find((w) => w.name === ds.name) }); return scrollTo(0, 0); }
+  if (a === 'addItem') { openForm({ kind: 'item', isNew: true }); return scrollTo(0, 0); }
+  if (a === 'editItem') { openForm({ kind: 'item', ...S.data.stock.find((s) => s.item === ds.item) }); return scrollTo(0, 0); }
   if (a === 'fireWorker' && !(await confirmBox(t('confirmFire', { name: ds.name })))) return;
   if (a === 'fireWorker' || a === 'restoreWorker') return write('setWorkerActive', { name: ds.name, active: a === 'restoreWorker' }, t('saved'));
   if (a === 'del') {
@@ -668,7 +689,10 @@ function makeDemo() {
   ].map((w, i) => ({ ...w, tgId: String(100000001 + i), active: true, deduct: false }));
   const prices = Object.keys(DEMO_PRICES).flatMap((cat) => DEMO_PRICES[cat].map((p) => [p[0], p[1], 0, cat])); // [услуга, цена, материалы, раздел]
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const db = { today, staff, prices, shifts: [], services: [], cash: [], n: 0 };
+  // склад — копия SAMPLE.stock из Code.gs
+  const stock = [['Krem Indigo', 10, 57.31], ['Makear krem do rąk 50ml', 7, 20], ['Cuticle OIL 15 ml', 4, 24], ['Zola wosk do brwi', 2, 48.45],
+    ['Victoria Vynn Maść ochronna na pękające pięty 75 ml', 5, 57.8], ['Serum do paznokci Arkada 11ml', 3, 82.59]].map(([item, qty, price]) => ({ item, qty, price }));
+  const db = { today, staff, prices, stock, shifts: [], services: [], cash: [], n: 0 };
   const id = () => 'd' + (++db.n);
   const [y, m] = today.split('-').map(Number);
   for (let d = new Date(Date.UTC(y, m - 2, 1)); d.toISOString().slice(0, 10) < today; d.setUTCDate(d.getUTCDate() + 1)) {
@@ -734,7 +758,7 @@ async function demoApi(action, d) {
       const sv = DB.services.filter((r) => r.name === w.name && inM(r)), sh = DB.shifts.filter((r) => r.name === w.name && inM(r));
       return { name: w.name, type: w.type, rate: w.rate, hours: sum(sh, 'hours'), count: sv.length, sum: sum(sv, 'price'), pay: payOf(w, sh, sv) };
     });
-    return { totals: tot, workers, cash: pub(cash), staff: DB.staff.map((w) => ({ ...w })) };
+    return { totals: tot, workers, cash: pub(cash), staff: DB.staff.map((w) => ({ ...w })), stock: DB.stock.map((s) => ({ ...s })) };
   };
   const rate = () => (who(name) || {}).rate || 0;
   switch (action) {
@@ -784,6 +808,14 @@ async function demoApi(action, d) {
       break;
     }
     case 'setWorkerActive': (who(d.name) || fail('not_found')).active = !!d.active; break;
+    case 'saveStock': {
+      const item = String(d.item || '').trim(), qty = Number(String(d.qty || '').trim() || 0), price = money(d.price);
+      if (!owner || !item || !Number.isInteger(qty) || qty < 0) fail(owner ? 'bad_input' : 'forbidden');
+      const ex = DB.stock.find((s) => s.item === item);
+      if (d.isNew && ex) fail('item_taken');
+      if (ex) Object.assign(ex, { qty, price }); else DB.stock.push({ item, qty, price });
+      break;
+    }
     default: fail('bad_input');
   }
   return view(d.month);
