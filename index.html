@@ -6,6 +6,9 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#042b0c">
 <title>BEAUTY GARDEN</title>
+<!-- соединение с сервером открывается, пока грузится страница (Apps Script отвечает через редирект на googleusercontent) -->
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   /* Фирменный стиль Beauty Garden: зелёный визитки + золото логотипа (как на сайте SalonApp, docs/08_DESIGN.md) */
@@ -186,6 +189,7 @@ const T = {
     wd: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
     err_auth: 'Не вдалося перевірити вхід. Закрийте і відкрийте застосунок знову.', err_auth_expired: 'Сесія застаріла. Закрийте і відкрийте застосунок знову.',
     err_not_registered: 'Вас немає у списку. Передайте власниці свій Telegram ID: {id}', err_forbidden: 'Немає доступу',
+    sendOwner: 'Надіслати власниці', err_too_many: 'Забагато запитів. Зачекайте хвилину.',
     err_edit_closed: 'Змінити можна лише в день запису. Зверніться до власниці.', err_shift_exists: 'Зміна на цей день вже є',
     err_cash_exists: 'Каса на цей день вже закрита', err_bad_input: 'Перевірте заповнені поля', err_not_found: 'Запис не знайдено, відкрийте застосунок знову',
     err_too_old: 'Вносити можна лише за сьогодні або вчора. Зверніться до власниці.', err_stale: 'Дані щойно змінились. Натисніть ще раз.',
@@ -218,6 +222,7 @@ const T = {
     wd: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'],
     err_auth: 'Nie udało się sprawdzić logowania. Zamknij i otwórz aplikację ponownie.', err_auth_expired: 'Sesja wygasła. Zamknij i otwórz aplikację ponownie.',
     err_not_registered: 'Nie ma Cię na liście. Przekaż właścicielce swój Telegram ID: {id}', err_forbidden: 'Brak dostępu',
+    sendOwner: 'Wyślij właścicielce', err_too_many: 'Za dużo zapytań. Odczekaj minutę.',
     err_edit_closed: 'Zmiany możliwe tylko w dniu wpisu. Zwróć się do właścicielki.', err_shift_exists: 'Zmiana na ten dzień już jest',
     err_cash_exists: 'Kasa na ten dzień jest już zamknięta', err_bad_input: 'Sprawdź wypełnione pola', err_not_found: 'Nie znaleziono wpisu, otwórz aplikację ponownie',
     err_too_old: 'Można wpisać tylko dziś lub wczoraj. Zwróć się do właścicielki.', err_stale: 'Dane właśnie się zmieniły. Naciśnij jeszcze raz.',
@@ -312,7 +317,8 @@ function saveCache() {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ uid: UID, me: S.me, today: S.today, prices: S.prices, schedule: S.schedule, data: S.data })); } catch (e) { /* память переполнена — работаем без кеша */ }
 }
 function readCache() {
-  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)); return c && c.uid === UID && c.today === warsawToday() ? c : null; } catch (e) { return null; }
+  // кеш вчерашнего дня тоже показываем (тот же месяц), только «сегодня» берём из часов телефона; сервер поправит через секунду
+  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)), d = warsawToday(); return c && c.uid === UID && c.today.slice(0, 7) === d.slice(0, 7) ? { ...c, today: d } : null; } catch (e) { return null; }
 }
 
 // ---------- Запуск ----------
@@ -340,7 +346,9 @@ async function start() {
     if (!S.edit && !S.busy) render(); // не сбрасываем форму, которую уже начали заполнять
   } catch (e) {
     if (cached) return toast(errText(e.message));
-    $('app').innerHTML = `<div class="card center">${esc(e.message === 'not_registered' ? t('err_not_registered', { id: UID || '?' }) : errText(e.message))}</div>`;
+    const reg = e.message === 'not_registered' && IN_TG && tg.initDataUnsafe.user;
+    $('app').innerHTML = `<div class="card center">${esc(e.message === 'not_registered' ? t('err_not_registered', { id: UID || '?' }) : errText(e.message))}
+      ${reg ? `<button class="btn" data-act="sendOwner">${t('sendOwner')}</button>` : ''}</div>`;
   }
 }
 
@@ -581,6 +589,12 @@ document.addEventListener('click', async (ev) => {
     return run(async () => { S.data = await api('month', { month: next }); S.month = next; render(); });
   }
   const a = ds.act;
+  if (a === 'sendOwner') {
+    const u = tg.initDataUnsafe.user;
+    const text = ['Beauty Garden — rejestracja', 'Imię: ' + [u.first_name, u.last_name].filter(Boolean).join(' '),
+      'Username: ' + (u.username ? '@' + u.username : 'brak'), 'Telegram ID: ' + u.id].join('\n');
+    return tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(text));
+  }
   if (a === 'cancel') return openForm(null);
   if (a === 'ownTime') { const s = schedFor(S.day) || ['', '']; return openForm({ kind: 'shifts', start: s[0], end: s[1] }); }
   if (a === 'addClient') return openForm({ kind: 'pick' });
