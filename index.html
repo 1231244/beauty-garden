@@ -186,6 +186,11 @@ const T = {
     fired: 'Звільнені', restore: 'Повернути', inactive: 'звільнена',
     stock: 'Склад', addItem: '+ Додати товар', newItem: 'Новий товар', item: 'Товар', qty: 'Кількість, шт', pcs: 'шт', unitPrice: 'Ціна за шт, zł', stockValue: 'Вартість складу',
     err_item_taken: 'Такий товар вже є на складі',
+    prices: 'Прайс', addService: '+ Додати послугу', newService: 'Нова послуга', serviceName: 'Назва послуги', service: 'Послуга',
+    category: 'Розділ', materials: 'Матеріали, zł', delService: 'Видалити послугу', delItem: 'Видалити товар',
+    confirmDelService: 'Видалити «{name}» з прайсу? Старі записи не зміняться.', confirmDelItem: 'Видалити «{name}» зі складу?',
+    err_service_taken: 'Така послуга вже є в прайсі', deduct: 'Віднімати матеріали від відсотка', yes: 'Так', no: 'Ні',
+    date: 'Дата', records: 'Записи', addShift: '+ Зміна', addCash: '+ Каса',
     wd: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
     err_auth: 'Не вдалося перевірити вхід. Закрийте і відкрийте застосунок знову.', err_auth_expired: 'Сесія застаріла. Закрийте і відкрийте застосунок знову.',
     err_not_registered: 'Вас немає у списку. Передайте власниці свій Telegram ID: {id}', err_forbidden: 'Немає доступу',
@@ -221,6 +226,11 @@ const T = {
     fired: 'Zwolnione', restore: 'Przywróć', inactive: 'zwolniona',
     stock: 'Magazyn', addItem: '+ Dodaj produkt', newItem: 'Nowy produkt', item: 'Produkt', qty: 'Ilość, szt.', pcs: 'szt.', unitPrice: 'Cena za szt., zł', stockValue: 'Wartość magazynu',
     err_item_taken: 'Taki produkt już jest w magazynie',
+    prices: 'Cennik', addService: '+ Dodaj usługę', newService: 'Nowa usługa', serviceName: 'Nazwa usługi', service: 'Usługa',
+    category: 'Dział', materials: 'Materiały, zł', delService: 'Usuń usługę', delItem: 'Usuń produkt',
+    confirmDelService: 'Usunąć „{name}” z cennika? Stare wpisy się nie zmienią.', confirmDelItem: 'Usunąć „{name}” z magazynu?',
+    err_service_taken: 'Taka usługa już jest w cenniku', deduct: 'Odejmować materiały od procentu', yes: 'Tak', no: 'Nie',
+    date: 'Data', records: 'Wpisy', addShift: '+ Zmiana', addCash: '+ Kasa',
     wd: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'],
     err_auth: 'Nie udało się sprawdzić logowania. Zamknij i otwórz aplikację ponownie.', err_auth_expired: 'Sesja wygasła. Zamknij i otwórz aplikację ponownie.',
     err_not_registered: 'Nie ma Cię na liście. Przekaż właścicielce swój Telegram ID: {id}', err_forbidden: 'Brak dostępu',
@@ -245,11 +255,14 @@ const ICON = {
   workers: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>'),
   del: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
   stock: svg('<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'),
+  prices: svg('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>'),
+  edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
 };
 
 // ---------- Состояние и помощники ----------
-// edit — открытая форма: shifts | pick (выбор услуги) | services | cash | worker
-const S = { lang: localStorage.getItem('bg_lang'), me: null, today: '', day: '', prices: [], schedule: {}, month: '', data: null, tab: '', edit: null, busy: false };
+// edit — открытая форма: shifts | pick (выбор услуги) | services | cash | worker | item | price | oshift | oservice | ocash (o… — владелица за работницу)
+// sel — работница, чьи записи владелица открыла в «Огляді»; openCat — раскрытый раздел прайса
+const S = { lang: localStorage.getItem('bg_lang'), me: null, today: '', day: '', prices: [], schedule: {}, month: '', data: null, tab: '', edit: null, busy: false, sel: null, openCat: null };
 const t = (k, p) => { let s = T[S.lang || 'uk'][k] ?? T.uk[k] ?? k; for (const x in p || {}) s = s.replace('{' + x + '}', p[x]); return s; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const loc = () => (S.lang === 'pl' ? 'pl-PL' : 'uk-UA');
@@ -367,7 +380,7 @@ async function refresh() {
 if (IN_TG && tg.isVersionAtLeast('8.0')) tg.onEvent('activated', refresh);
 document.addEventListener('visibilitychange', refresh);
 
-function tabs() { return S.me.role === 'owner' ? ['overview', 'workers', 'stock'] : ['today', 'month']; }
+function tabs() { return S.me.role === 'owner' ? ['overview', 'workers', 'prices', 'stock'] : ['today', 'month']; }
 
 // ---------- Отрисовка ----------
 function renderLang() {
@@ -382,8 +395,8 @@ function render() {
   nav.hidden = false;
   nav.innerHTML = tabs().map((k) => `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${ICON[k]}${t(k)}</button>`).join('');
   $('app').innerHTML = (DEMO ? `<p class="demo">${t('demo')}</p>` : '') + VIEWS[S.tab]();
-  if (editing('shifts')) updateShift();
-  if (editing('cash')) updateCash();
+  if ($('f_start')) updateShift();
+  if ($('f_cash')) updateCash();
 }
 
 function renderOutside() {
@@ -451,19 +464,22 @@ function servicesCard(items) {
   return card(t('clientsTitle'), body);
 }
 
+// поля кассы — общие для работницы («Сьогодні») и владелицы («Огляд»)
+const cashFields = (e) => `<div class="row">${moneyInput('f_cash', t('cashIn'), e.cash)}${moneyInput('f_card', t('card'), e.card)}</div>
+  <div class="row">${moneyInput('f_blik', t('blik'), e.blik)}${moneyInput('f_actual', t('actual'), e.actual)}</div>
+  <details ${num(e.expenses) ? 'open' : ''}><summary>${t('hadExp')}</summary>
+    ${moneyInput('f_exp', t('expenses'), e.expenses)}${field(t('expNote'), `<input id="f_note" maxlength="200" value="${esc(e.note || '')}">`)}</details>
+  <div class="calc"><span class="caps">${t('expected')}</span><b id="c_exp"></b></div>
+  <div class="calc"><span class="caps">${t('diff')}</span><b id="c_diff"></b></div>`;
+const cashVals = () => ({ cash: $('f_cash').value, card: $('f_card').value, blik: $('f_blik').value, expenses: $('f_exp').value, note: $('f_note').value, actual: $('f_actual').value });
+
 function cashCard() {
   const e = editing('cash');
   const closed = S.data.closed.find((c) => c.date === S.day);
   const mine = S.data.recent.cash.find((c) => c.date === S.day);
   let body;
   if (e) {
-    body = `<div class="row">${moneyInput('f_cash', t('cashIn'), e.cash)}${moneyInput('f_card', t('card'), e.card)}</div>
-      <div class="row">${moneyInput('f_blik', t('blik'), e.blik)}${moneyInput('f_actual', t('actual'), e.actual)}</div>
-      <details ${num(e.expenses) ? 'open' : ''}><summary>${t('hadExp')}</summary>
-        ${moneyInput('f_exp', t('expenses'), e.expenses)}${field(t('expNote'), `<input id="f_note" maxlength="200" value="${esc(e.note || '')}">`)}</details>
-      <div class="calc"><span class="caps">${t('expected')}</span><b id="c_exp"></b></div>
-      <div class="calc"><span class="caps">${t('diff')}</span><b id="c_diff"></b></div>
-      <button class="btn" data-act="cash">${t('save')}</button>${cancelBtn()}`;
+    body = cashFields(e) + `<button class="btn" data-act="cash">${t('save')}</button>${cancelBtn()}`;
   } else if (closed) {
     body = `<div class="done good">✓ ${t('cashClosed')} · ${esc(closed.name)}</div>${mine && mine.editable ? smallBtns('cash', mine.id) : ''}`;
   } else {
@@ -493,6 +509,8 @@ const VIEWS = {
   },
   // --- Владелица: всё за месяц на одном экране ---
   overview() {
+    if (S.edit && OWNER_FORMS[S.edit.kind]) return ownerForm(S.edit);
+    if (S.sel) return workerRecords(S.sel);
     const x = S.data.totals, W = S.data.workers;
     const payroll = W.reduce((s, w) => s + w.pay, 0);
     // формулу показываем, только если она сходится: после смены ставки старые записи считаются по своей ставке
@@ -503,9 +521,26 @@ const VIEWS = {
       card('', `<div class="caps">${t('revenue')}</div><div class="big">${esc(fmt(x.revenue))}<small>zł</small></div>`, 'hero') +
       card('', `<div class="stats">${stat(t('cashIn'), zl(x.cash))}${stat(t('card'), zl(x.card))}${stat(t('blik'), zl(x.blik))}${stat(t('expenses'), zl(x.expenses))}
         ${stat(t('shortage'), `<span class="${x.shortage < 0 ? 'bad' : ''}">${zl(x.shortage)}</span>`)}${stat(t('surplus'), zl(x.surplus))}</div>`) +
-      card(t('payroll'), list(W, (w) => `<div class="grow">${esc(w.name)}<div class="sub">${how(w)}</div></div><span class="money">${zl(w.pay)}</span>`) +
+      card(t('payroll'), list(W, (w) => `<div class="grow">${esc(w.name)}<div class="sub">${how(w)}</div></div><span class="money">${zl(w.pay)}</span>
+        <button class="btn ghost small" data-act="openWorker" data-name="${esc(w.name)}">${t('records')}</button>`) +
         `<div class="calc"><span class="caps">${t('total')}</span><b>${zl(payroll)}</b></div>`) +
-      card(t('cashList'), list(S.data.cash.slice().reverse(), cashLine));
+      card(t('cashList'), `<button class="btn ghost" data-act="oadd" data-kind="ocash">${t('addCash')}</button>` +
+        list(S.data.cash.slice().reverse(), (c) => cashLine(c) + ownerBtns('cash', c.id)));
+  },
+  // --- Владелица: прайс по разделам, правка цены/материалов, новая услуга, удаление ---
+  prices() {
+    const P = S.data.prices || [], cats = [...new Set(P.map((p) => p.cat))];
+    const e = editing('price');
+    if (e) return card(e.isNew ? t('newService') : esc(e.service), `${e.isNew ? field(t('serviceName'), `<input id="p_name" maxlength="100" autocomplete="off">`) : ''}
+      ${field(t('category'), `<input id="p_cat" maxlength="60" list="p_cats" autocomplete="off" value="${esc(e.cat || '')}"><datalist id="p_cats">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>`)}
+      <div class="row">${moneyInput('p_price', t('price'), e.price)}${moneyInput('p_mat', t('materials'), e.materials)}</div>
+      <button class="btn" data-act="price">${t('save')}</button>
+      ${e.isNew ? '' : `<button class="btn ghost bad" data-act="delPrice">${t('delService')}</button>`}${cancelBtn()}`);
+    return `<button class="btn ghost" data-act="addPrice">${t('addService')}</button>` +
+      cats.map((c) => `<details class="card" ${c === S.openCat ? 'open' : ''}><summary class="title">${esc(c || '—')}</summary>` +
+        list(P.filter((p) => p.cat === c), (p) => `<div class="grow">${esc(p.service)}${p.materials ? `<div class="sub">${t('materials')}: ${zl(p.materials)}</div>` : ''}</div>
+          <span class="money">${zl(p.price)}</span>
+          <button class="icon" data-act="editPrice" data-service="${esc(p.service)}" aria-label="${t('edit')}">${ICON.edit}</button>`) + '</details>').join('');
   },
   workers() {
     const e = editing('worker');
@@ -523,7 +558,8 @@ const VIEWS = {
     if (e) return card(e.isNew ? t('newItem') : esc(e.item), `${e.isNew ? field(t('item'), `<input id="s_item" maxlength="80" autocomplete="off">`) : ''}
       <div class="row">${field(t('qty'), `<input id="s_qty" inputmode="numeric" placeholder="0" value="${e.isNew ? '' : esc(e.qty)}">`)}
       ${moneyInput('s_price', t('unitPrice'), e.price)}</div>
-      <button class="btn" data-act="item">${t('save')}</button>${cancelBtn()}`);
+      <button class="btn" data-act="item">${t('save')}</button>
+      ${e.isNew ? '' : `<button class="btn ghost bad" data-act="delItem">${t('delItem')}</button>`}${cancelBtn()}`);
     const items = S.data.stock || []; // в старом кеше телефона склада ещё нет
     return `<button class="btn ghost" data-act="addItem">${t('addItem')}</button>` +
       card(t('stock'), list(items, (s) => `<div class="grow">${esc(s.item)}<div class="sub">${s.qty} ${t('pcs')} × ${zl(s.price)}</div></div>
@@ -542,8 +578,41 @@ function workerForm(e) {
     <div class="row">${field(t('language'), `<select id="w_lang"><option value="uk" ${e.lang !== 'pl' ? 'selected' : ''}>UA</option><option value="pl" ${e.lang === 'pl' ? 'selected' : ''}>PL</option></select>`)}
     ${field(t('payType'), `<select id="w_type"><option value="percent" ${e.type !== 'hourly' ? 'selected' : ''}>${t('percent')}</option><option value="hourly" ${e.type === 'hourly' ? 'selected' : ''}>${t('hourly')}</option></select>`)}</div>
     ${field(t('rate'), `<input id="w_rate" inputmode="decimal" value="${e.rate ? esc(e.rate) : ''}" placeholder="${t('rateHint')}">`)}
+    ${field(t('deduct'), `<select id="w_deduct"><option value="">${t('no')}</option><option value="1" ${e.deduct ? 'selected' : ''}>${t('yes')}</option></select>`)}
     <div class="caps" style="margin-bottom:6px">${t('schedule')}</div><p class="sub" style="margin:0 0 10px">${t('schedHint')}</p>${sched}
     <button class="btn" data-act="worker">${t('save')}</button>${cancelBtn()}`);
+}
+
+// --- Владелица исправляет записи любой работницы за любой прошедший день ---
+const OWNER_FORMS = { oshift: 'shifts', oservice: 'services', ocash: 'cash' }; // форма → лист записей
+const ownerBtns = (kind, id) => `<div class="acts"><button class="icon" data-act="oedit" data-kind="${kind}" data-id="${esc(id)}" aria-label="${t('edit')}">${ICON.edit}</button>
+  <button class="icon" data-act="del" data-kind="${kind}" data-id="${esc(id)}" aria-label="${t('del')}">${ICON.del}</button></div>`;
+
+function workerRecords(name) {
+  const mine = (l) => (l || []).filter((r) => r.name === name).reverse(); // filter даёт новый массив — reverse не портит S.data
+  const w = (S.data.staff || []).find((s) => s.name === name) || {};
+  const services = mine(S.data.services);
+  return `<button class="btn ghost" data-act="closeWorker">${t('back')}</button>` + monthBar() +
+    card(esc(name) + ' · ' + t('shiftTitle'), list(mine(S.data.shifts), (r) =>
+      `${dayBadge(r.date)}<div class="grow time">${esc(r.start)} – ${esc(r.end)}<div class="sub">${hh(r.hours)}</div></div>${ownerBtns('shifts', r.id)}`) +
+      `<button class="btn ghost" data-act="oadd" data-kind="oshift">${t('addShift')}</button>`) +
+    (w.type === 'percent' || services.length ? card(t('clientsTitle'), list(services, (r) =>
+      `${dayBadge(r.date)}<div class="grow">${esc(r.service)}<div class="sub">${zl(r.price)}</div></div>${ownerBtns('services', r.id)}`) +
+      `<button class="btn ghost" data-act="oadd" data-kind="oservice">${t('addClient')}</button>`) : '');
+}
+
+function ownerForm(e) {
+  const P = S.data.prices || [];
+  const date = field(t('date'), `<input type="date" id="o_date" max="${S.today}" value="${esc(e.date || (S.month === S.today.slice(0, 7) ? S.today : S.month + '-01'))}">`);
+  const body = {
+    oshift: () => `<div class="row">${field(t('start'), `<input type="time" id="f_start" value="${esc(e.start || '')}">`)}
+      ${field(t('end'), `<input type="time" id="f_end" value="${esc(e.end || '')}">`)}</div><p class="live" id="calcH"></p>`,
+    oservice: () => field(t('service'), `<select id="o_service">${P.map((p) => `<option value="${esc(p.service)}" ${p.service === e.service ? 'selected' : ''}>${esc(p.service)} — ${zl(p.price)}</option>`).join('')}</select>`) +
+      moneyInput('f_price', t('price'), e.price ?? (P[0] || {}).price),
+    ocash: () => cashFields(e),
+  }[e.kind]();
+  const title = e.kind === 'ocash' ? t('cashTitle') : esc(e.name) + ' · ' + t(e.kind === 'oshift' ? 'shiftTitle' : 'clientsTitle');
+  return card(title, date + body + `<button class="btn" data-act="${e.kind}">${t('save')}</button>${cancelBtn()}`);
 }
 
 function cashLine(c) {
@@ -572,11 +641,15 @@ const SAVE = {
   shiftSched: ['saveShift', () => { const s = schedFor(S.day) || ['', '']; return { date: S.day, start: s[0], end: s[1], bySchedule: true }; }],
   shift: ['saveShift', () => ({ id: S.edit.id || '', date: S.day, start: $('f_start').value, end: $('f_end').value, bySchedule: false })],
   service: ['saveService', () => ({ date: S.day, service: S.edit.service, price: $('f_price').value })],
-  cash: ['saveCash', () => ({ id: S.edit.id || '', date: S.day, cash: $('f_cash').value, card: $('f_card').value, blik: $('f_blik').value,
-    expenses: $('f_exp').value, note: $('f_note').value, actual: $('f_actual').value })],
+  cash: ['saveCash', () => ({ id: S.edit.id || '', date: S.day, ...cashVals() })],
   worker: ['saveWorker', () => ({ isNew: !!S.edit.isNew, name: S.edit.isNew ? $('w_name').value : S.edit.name, tgId: $('w_tg').value, lang: $('w_lang').value,
-    type: $('w_type').value, rate: $('w_rate').value, schedule: Object.fromEntries(WEEK.map((k) => [k, $('w_' + k).value])) })],
+    type: $('w_type').value, rate: $('w_rate').value, deduct: !!$('w_deduct').value, schedule: Object.fromEntries(WEEK.map((k) => [k, $('w_' + k).value])) })],
   item: ['saveStock', () => ({ isNew: !!S.edit.isNew, item: S.edit.isNew ? $('s_item').value : S.edit.item, qty: $('s_qty').value, price: $('s_price').value })],
+  price: ['savePrice', () => ({ isNew: !!S.edit.isNew, service: S.edit.isNew ? $('p_name').value : S.edit.service, cat: $('p_cat').value, price: $('p_price').value, materials: $('p_mat').value })],
+  // владелица: name — чья запись (у новой — открытая работница, у правки — та, чья запись)
+  oshift: ['saveShift', () => ({ id: S.edit.id || '', name: S.edit.name, date: $('o_date').value, start: $('f_start').value, end: $('f_end').value, bySchedule: false })],
+  oservice: ['saveService', () => ({ id: S.edit.id || '', name: S.edit.name, date: $('o_date').value, service: $('o_service').value, price: $('f_price').value })],
+  ocash: ['saveCash', () => ({ id: S.edit.id || '', date: $('o_date').value, ...cashVals() })],
 };
 // запись → сервер сразу отдаёт свежий месяц → рисуем
 const write = (action, data, msg, btn) => run(async () => { S.data = await api(action, data); S.edit = null; buzz(); toast(msg); saveCache(); render(); }, btn);
@@ -587,7 +660,7 @@ document.addEventListener('click', async (ev) => {
   if (!b || b.disabled || S.busy) return;
   const ds = b.dataset;
   if (ds.lang) { S.lang = ds.lang; localStorage.setItem('bg_lang', S.lang); return renderOutside(); }
-  if (ds.tab) { S.tab = ds.tab; S.edit = null; render(); return scrollTo(0, 0); }
+  if (ds.tab) { S.tab = ds.tab; S.edit = null; S.sel = null; render(); return scrollTo(0, 0); }
   if (ds.day) { S.day = ds.day; S.edit = null; return render(); }
   if (ds.month) {
     const [y, m] = S.month.split('-').map(Number), next = new Date(Date.UTC(y, m - 1 + Number(ds.month), 1)).toISOString().slice(0, 7);
@@ -611,6 +684,16 @@ document.addEventListener('click', async (ev) => {
   if (a === 'editWorker') { openForm({ kind: 'worker', ...S.data.staff.find((w) => w.name === ds.name) }); return scrollTo(0, 0); }
   if (a === 'addItem') { openForm({ kind: 'item', isNew: true }); return scrollTo(0, 0); }
   if (a === 'editItem') { openForm({ kind: 'item', ...S.data.stock.find((s) => s.item === ds.item) }); return scrollTo(0, 0); }
+  if (a === 'openWorker' || a === 'closeWorker') { S.sel = a === 'openWorker' ? ds.name : null; S.edit = null; render(); return scrollTo(0, 0); }
+  if (a === 'oadd') { openForm({ kind: ds.kind, name: S.sel }); return scrollTo(0, 0); }
+  if (a === 'oedit') { openForm({ ...S.data[ds.kind].find((r) => r.id === ds.id), kind: Object.keys(OWNER_FORMS).find((f) => OWNER_FORMS[f] === ds.kind) }); return scrollTo(0, 0); }
+  if (a === 'addPrice') { openForm({ kind: 'price', isNew: true, cat: S.openCat }); return scrollTo(0, 0); }
+  if (a === 'editPrice') { const p = S.data.prices.find((x) => x.service === ds.service); S.openCat = p.cat; openForm({ kind: 'price', ...p }); return scrollTo(0, 0); }
+  if (a === 'delPrice' || a === 'delItem') {
+    const price = a === 'delPrice', name = price ? S.edit.service : S.edit.item;
+    if (!(await confirmBox(t(price ? 'confirmDelService' : 'confirmDelItem', { name })))) return;
+    return write('deleteRecord', { kind: price ? 'prices' : 'stock', id: name }, t('deleted'));
+  }
   if (a === 'fireWorker' && !(await confirmBox(t('confirmFire', { name: ds.name })))) return;
   if (a === 'fireWorker' || a === 'restoreWorker') return write('setWorkerActive', { name: ds.name, active: a === 'restoreWorker' }, t('saved'));
   if (a === 'del') {
@@ -620,9 +703,11 @@ document.addEventListener('click', async (ev) => {
   if (SAVE[a]) return write(SAVE[a][0], SAVE[a][1](), t('saved'), b);
 });
 
-function onField() {
-  if (editing('shifts') && $('f_start')) updateShift();
-  if (editing('cash') && $('f_cash')) updateCash();
+function onField(ev) {
+  if ($('f_start')) updateShift();
+  if ($('f_cash')) updateCash();
+  // владелица выбрала другую услугу — подставляем цену из прайса
+  if (ev.target.id === 'o_service') { const p = S.data.prices.find((x) => x.service === ev.target.value); if (p) $('f_price').value = p.price; }
 }
 document.addEventListener('input', onField);
 document.addEventListener('change', onField);
@@ -777,9 +862,12 @@ async function demoApi(action, d) {
       const sv = DB.services.filter((r) => r.name === w.name && inM(r)), sh = DB.shifts.filter((r) => r.name === w.name && inM(r));
       return { name: w.name, type: w.type, rate: w.rate, hours: sum(sh, 'hours'), count: sv.length, sum: sum(sv, 'price'), pay: payOf(w, sh, sv) };
     });
-    return { totals: tot, workers, cash: pub(cash), staff: DB.staff.map((w) => ({ ...w })), stock: DB.stock.map((s) => ({ ...s })) };
+    return { totals: tot, workers, cash: pub(cash), staff: DB.staff.map((w) => ({ ...w })), stock: DB.stock.map((s) => ({ ...s })),
+      shifts: pub(DB.shifts.filter(inM)), services: pub(DB.services.filter(inM)), prices: DB.prices.map((p) => ({ service: p[0], price: p[1], materials: p[2], cat: p[3] })) };
   };
-  const rate = () => (who(name) || {}).rate || 0;
+  // чья запись: владелица — за работницу (d.name или хозяйка правимой записи), работница — за себя
+  const nm = owner ? (d.name || (d.id && DB.shifts.concat(DB.services).find((r) => r.id === d.id) || {}).name || name) : name;
+  const rate = () => (who(nm) || {}).rate || 0;
   switch (action) {
     case 'init': {
       const w = who(name) || {};
@@ -790,13 +878,13 @@ async function demoApi(action, d) {
     case 'saveShift': {
       const date = okDate(d.date);
       if (!/^\d{2}:\d{2}$/.test(d.start) || !/^\d{2}:\d{2}$/.test(d.end) || !(hoursBetween(d.start, d.end) > 0)) fail('bad_input');
-      if (DB.shifts.some((r) => r.name === name && r.date === date && r.id !== d.id)) fail('shift_exists');
-      upsert(DB.shifts, { date, start: d.start, end: d.end, hours: hoursBetween(d.start, d.end), bySchedule: d.bySchedule ? 'да' : 'нет', rate: rate() });
+      if (DB.shifts.some((r) => r.name === nm && r.date === date && r.id !== d.id)) fail('shift_exists');
+      upsert(DB.shifts, { name: nm, date, start: d.start, end: d.end, hours: hoursBetween(d.start, d.end), bySchedule: d.bySchedule ? 'да' : 'нет', rate: rate() });
       break;
     }
     case 'saveService': {
       const p = DB.prices.find((x) => x[0] === d.service) || fail('bad_input');
-      upsert(DB.services, { date: okDate(d.date), service: p[0], price: money(d.price), materials: p[2], rate: rate() });
+      upsert(DB.services, { name: nm, date: okDate(d.date), service: p[0], price: money(d.price), materials: p[2], rate: rate() });
       break;
     }
     case 'saveCash': {
@@ -808,7 +896,8 @@ async function demoApi(action, d) {
       break;
     }
     case 'deleteRecord': {
-      const list = DB[d.kind] || fail('bad_input'), i = list.findIndex((x) => x.id === d.id);
+      const key = { prices: (x) => x[0], stock: (x) => x.item }[d.kind] || ((x) => x.id);
+      const list = DB[d.kind] || fail('bad_input'), i = list.findIndex((x) => key(x) === d.id);
       if (i < 0) fail('not_found');
       if (!can(list[i])) fail('edit_closed');
       list.splice(i, 1);
@@ -822,8 +911,16 @@ async function demoApi(action, d) {
       const ex = who(nm);
       if (d.isNew && ex) fail('name_taken');
       if (d.tgId && DB.staff.some((w) => w.tgId === d.tgId.trim() && w.name !== nm)) fail('tg_taken');
-      const vals = { tgId: d.tgId.trim(), lang: d.lang, type, rate: rt, schedule };
+      const vals = { tgId: d.tgId.trim(), lang: d.lang, type, rate: rt, deduct: !!d.deduct, schedule };
       if (ex) Object.assign(ex, vals); else DB.staff.push({ name: nm, active: true, deduct: false, ...vals });
+      break;
+    }
+    case 'savePrice': {
+      const s = String(d.service || '').trim(), ex = DB.prices.find((p) => p[0] === s);
+      if (!owner || !s) fail(owner ? 'bad_input' : 'forbidden');
+      if (d.isNew && ex) fail('service_taken');
+      const row = [s, money(d.price), money(d.materials), String(d.cat || '').trim()];
+      if (ex) ex.splice(0, 4, ...row); else DB.prices.push(row);
       break;
     }
     case 'setWorkerActive': (who(d.name) || fail('not_found')).active = !!d.active; break;
