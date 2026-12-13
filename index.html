@@ -380,7 +380,7 @@ async function refresh() {
 if (IN_TG && tg.isVersionAtLeast('8.0')) tg.onEvent('activated', refresh);
 document.addEventListener('visibilitychange', refresh);
 
-function tabs() { return S.me.role === 'owner' ? ['overview', 'workers', 'prices', 'stock'] : ['today', 'month']; }
+function tabs() { return S.me.role === 'owner' ? ['overview', 'workers', 'prices', 'stock'] : ['today', 'month', 'stock']; }
 
 // ---------- Отрисовка ----------
 function renderLang() {
@@ -554,13 +554,19 @@ const VIEWS = {
         <button class="btn ghost small" data-act="restoreWorker" data-name="${esc(s.name)}">${t('restore')}</button>`)) : '');
   },
   stock() {
+    const owner = S.me.role === 'owner';
     const e = editing('item');
-    if (e) return card(e.isNew ? t('newItem') : esc(e.item), `${e.isNew ? field(t('item'), `<input id="s_item" maxlength="80" autocomplete="off">`) : ''}
+    if (e && owner) return card(e.isNew ? t('newItem') : esc(e.item), `${e.isNew ? field(t('item'), `<input id="s_item" maxlength="80" autocomplete="off">`) : ''}
       <div class="row">${field(t('qty'), `<input id="s_qty" inputmode="numeric" placeholder="0" value="${e.isNew ? '' : esc(e.qty)}">`)}
       ${moneyInput('s_price', t('unitPrice'), e.price)}</div>
       <button class="btn" data-act="item">${t('save')}</button>
       ${e.isNew ? '' : `<button class="btn ghost bad" data-act="delItem">${t('delItem')}</button>`}${cancelBtn()}`);
+    // работница: только количество, цену и новые товары не показываем
+    if (e) return card(esc(e.item), `<div class="row">${field(t('qty'), `<input id="s_qty" inputmode="numeric" placeholder="0" value="${esc(e.qty)}">`)}</div>
+      <button class="btn" data-act="item">${t('save')}</button>${cancelBtn()}`);
     const items = S.data.stock || []; // в старом кеше телефона склада ещё нет
+    if (!owner) return card(t('stock'), list(items, (s) => `<div class="grow">${esc(s.item)}<div class="sub">${s.qty} ${t('pcs')}</div></div>
+        <button class="btn ghost small" data-act="editItem" data-item="${esc(s.item)}">${t('edit')}</button>`));
     return `<button class="btn ghost" data-act="addItem">${t('addItem')}</button>` +
       card(t('stock'), list(items, (s) => `<div class="grow">${esc(s.item)}<div class="sub">${s.qty} ${t('pcs')} × ${zl(s.price)}</div></div>
         <span class="money">${zl(s.qty * s.price)}</span>
@@ -644,7 +650,7 @@ const SAVE = {
   cash: ['saveCash', () => ({ id: S.edit.id || '', date: S.day, ...cashVals() })],
   worker: ['saveWorker', () => ({ isNew: !!S.edit.isNew, name: S.edit.isNew ? $('w_name').value : S.edit.name, tgId: $('w_tg').value, lang: $('w_lang').value,
     type: $('w_type').value, rate: $('w_rate').value, deduct: !!$('w_deduct').value, schedule: Object.fromEntries(WEEK.map((k) => [k, $('w_' + k).value])) })],
-  item: ['saveStock', () => ({ isNew: !!S.edit.isNew, item: S.edit.isNew ? $('s_item').value : S.edit.item, qty: $('s_qty').value, price: $('s_price').value })],
+  item: ['saveStock', () => ({ isNew: !!S.edit.isNew, item: S.edit.isNew ? $('s_item').value : S.edit.item, qty: $('s_qty').value, ...(S.me.role === 'owner' ? { price: $('s_price').value } : {}) })],
   price: ['savePrice', () => ({ isNew: !!S.edit.isNew, service: S.edit.isNew ? $('p_name').value : S.edit.service, cat: $('p_cat').value, price: $('p_price').value, materials: $('p_mat').value })],
   // владелица: name — чья запись (у новой — открытая работница, у правки — та, чья запись)
   oshift: ['saveShift', () => ({ id: S.edit.id || '', name: S.edit.name, date: $('o_date').value, start: $('f_start').value, end: $('f_end').value, bySchedule: false })],
@@ -852,6 +858,7 @@ async function demoApi(action, d) {
       return { shifts: pub(sh), services: pub(sv), cash: pub(DB.cash.filter((r) => mine(r) && inM(r))),
         recent: { shifts: recent(DB.shifts), services: recent(DB.services), cash: recent(DB.cash) },
         closed: DB.cash.filter((r) => r.date >= yest).map((r) => ({ date: r.date, name: r.name })),
+        stock: DB.stock.map((s) => ({ item: s.item, qty: s.qty })),
         totals: { hours: sum(sh, 'hours'), count: sv.length, sum: sum(sv, 'price'), pay: payOf(who(name), sh, sv) } };
     }
     const cash = DB.cash.filter(inM);
@@ -925,9 +932,11 @@ async function demoApi(action, d) {
     }
     case 'setWorkerActive': (who(d.name) || fail('not_found')).active = !!d.active; break;
     case 'saveStock': {
-      const item = String(d.item || '').trim(), qty = Number(String(d.qty || '').trim() || 0), price = money(d.price);
-      if (!owner || !item || !Number.isInteger(qty) || qty < 0) fail(owner ? 'bad_input' : 'forbidden');
+      const item = String(d.item || '').trim(), qty = Number(String(d.qty || '').trim() || 0);
+      if (!item || !Number.isInteger(qty) || qty < 0) fail('bad_input');
       const ex = DB.stock.find((s) => s.item === item);
+      if (!owner) { if (d.isNew || !ex) fail('forbidden'); ex.qty = qty; break; }
+      const price = money(d.price);
       if (d.isNew && ex) fail('item_taken');
       if (ex) Object.assign(ex, { qty, price }); else DB.stock.push({ item, qty, price });
       break;
